@@ -158,8 +158,9 @@ out at the configured revisions. StableHand's Hugging Face Space was inspected
 and provides static example media, not the missing new-video preprocessing.
 Its GT-derived shape/camera fields still need replacement by documented estimated
 inputs before a faithful TACO run is possible. Subsequent execution verified all
-five HaWoR trials and the first complete HandFlow trial, including mirrored
-left-hand conversion. HandFlow's missing `lmdb` and detector `dill` dependencies
+five HaWoR and five HandFlow trials, including mirrored left-hand conversion;
+see the [comparison results](taco-hand-trajectory-benchmark.md).
+HandFlow's missing `lmdb` and detector `dill` dependencies
 were resolved; the failed setup attempt remains preserved. Current workflow and
 trial accounting are maintained in the [benchmark topic](../topics/hand-trajectory-benchmark.md)
 and [status](../status.md).
@@ -175,3 +176,50 @@ already uses the enhanced pipeline. The official model history has one commit,
 evidence is in `outputs/taco-benchmark/setup-20261124/stablehand-*-history-*.json`
 and `stablehand-model-{commits,refs}.json`. This finding does not exclude private
 author code; the user has no separate preprocessing source available.
+
+## StableHand recreation feasibility — 2026-11-24
+
+**Assessment:** an independently reconstructed RGB pipeline is technically
+plausible, but faithful enhanced-StableHand preprocessing is not currently
+established. It would be an experimental variant until its conditioning inputs
+match the released caches. No recreation implementation or training has begun.
+
+Inspection used the pinned public model arguments and one released HOT3D example,
+`clip-002736` (150 frames). The downloaded inspection material is only 1.9 MB and
+is separate from all TACO inference. Local evidence:
+[model arguments, cache schema and access probe](../../../outputs/taco-benchmark/setup-20261124/stablehand-release-metadata/).
+
+| Required stage | Available evidence | What recreation still needs |
+| --- | --- | --- |
+| WiLoR observations | Released caches contain both hands' camera poses, 45 finger angles, confidence, predicted shape and camera joints. [Official WiLoR](https://github.com/rolpotamias/WiLoR) supplies inference and weights. | Match camera projection/metric translation, handedness, crop and image-rotation conventions used for these caches. |
+| Hand visual conditioning | `L_visual` and `R_visual` are each `[150,1280]`; the cache generation tag is `g2_linear_2026-08`. | Identify the exact feature layer, reduction and normalization. The tag alone does not establish whether any learned projection is involved. |
+| Camera and scene conditioning | `camera_extrinsics` is `[150,4,4]`, `scene_pooled` is `[150,2048]`. The released VGGT-Omega API exposes camera/register tokens, poses and depth. | Match the backbone checkpoint, image preprocessing, feature pooling, axis conventions and camera/depth metric-scale treatment. These are not specified by the cache shapes. |
+| Depth-aware quality input | The standalone QN requires `depth_signal[150,2,3]`; missing detections in this sample use `[0,1,0]`. | Recover all three channel definitions, sampling locations/regions, units, normalization and validity rules. One channel has fractional values, so assuming a binary detection flag is incorrect. |
+| GT-free canonicalization and shape | The [loader](https://github.com/huajian-zeng/stablehand/blob/78bc0d34bf6abb20dde6963af9242913773037a7/data_loaders/clip_dataset.py) anchors estimated cameras with GT frame 0 and reads GT hand shape; shape enters the DiT embedding. | Use RGB-estimated gravity and an arbitrary origin/yaw, plus estimated per-hand shape. These are deployment changes to document and validate, not GT information permitted by this benchmark. |
+
+The motion prior, QN, normalization, native residual-translation construction,
+left-MANO convention and inference code are available. A new adapter could retain
+those, including the fixed HOT3D QN calibration and 20 inference steps. GT motion
+is read for scoring by the demo; it need not condition the model. GT-derived
+camera anchoring and shape require explicit replacement.
+
+Access is another concrete prerequisite: the current environment's metadata
+request for `facebook/VGGT-Omega/vggt_omega_1b_512.pt` returned **401 GatedRepoError**.
+The [official README](https://github.com/facebookresearch/vggt-omega/blob/main/README.md)
+requires approved checkpoint access. Its published A100 measurements are 13.37 GB
+for 100 frames and 20.82 GB for 200 frames. This suggests 150 frames may fit the
+24 GB 4090 when stages are run separately; that is an inference, not a local
+memory test. The [upstream reproduction note](https://github.com/facebookresearch/vggt-omega/blob/main/reproduction.md)
+also recommends a newer 416-resolution checkpoint for benchmarking. Compatibility
+with StableHand's cached features must be established before substituting it;
+this finding does not establish any TACO training overlap.
+
+[Issue 3](https://github.com/huajian-zeng/stablehand/issues/3) requests these same
+exporter details; it and the newer preprocessing requests had no replies when
+checked. No message was posted. The useful next step is to obtain the exporter
+specification and authorized weights, then propose a bounded cache-parity pilot:
+reproduce one released example's conditioning inputs, isolate all GT dependencies,
+and verify one RGB-only TACO export before extending to five clips. If exact
+inputs cannot be recovered, report a separately named reconstructed variant;
+do not present guessed features or retraining as the released baseline. This
+assessment is not approval to implement the experimental stage.

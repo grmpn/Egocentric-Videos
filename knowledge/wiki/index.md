@@ -38,8 +38,9 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Topics and evidence
 
-- [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — reusable TACO preparation, scoring contract, comparison tables and scientific plots; five HaWoR trials verified, HandFlow execution underway.
-- [TACO benchmark preflight](experiments/taco-benchmark-preflight.md) — official sources, verified five-clip reference geometry/camera motion and unresolved method preprocessing.
+- [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — reusable TACO preparation, scoring contract, comparison tables and scientific plots; all five HaWoR and HandFlow trials verified.
+- [TACO benchmark results](experiments/taco-hand-trajectory-benchmark.md) — completed two-method accuracy, component speed, memory, camera-motion diagnostics and visual evidence; StableHand remains unrun.
+- [TACO benchmark preflight](experiments/taco-benchmark-preflight.md) — official sources, verified reference geometry/camera motion, release history and StableHand recreation feasibility.
 - [Trajectory comparison](topics/trajectory-comparison.md) — controlled shared perception, camera/wrist geometry, pairwise metrics, timing and checkpoint provenance.
 - [iPhone comparison results](experiments/iphone-trajectory-comparison.md) — full-video LingBot-Map / AMB3R-VO / HaWoR disagreement, runtime, plots, scale uncertainty and acceptance evidence.
 - [Integrated pipeline](topics/integrated-pipeline.md) — two-dataset shell workflow, stage outputs, reuse, failure recovery and preserved cleanup evidence.

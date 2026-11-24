@@ -153,9 +153,14 @@ def evaluate_benchmark(output_root, settings):
                  **average([row["scores"][support]["hands"][hand][name]["value"] for hand in HANDS])}
                 for row in trials for support in ("method", "common") if support in row["scores"]
                 for name in row["scores"][support]["hands"]["left"]]
+    per_clip.extend({"method": row["method"], "sequence_id": row["sequence_id"], "status": row["status"],
+                     "support": "performance", "metric": name, **average([row["performance"].get(name)])}
+                    for row in trials for name in ("end_to_end_fps", "peak_vram_gib"))
     write_csv(output_root / "per-clip.csv", per_clip, ["method", "sequence_id", "status", "support", "metric", "mean", "std", "count"])
     lines = ["# TACO hand-trajectory benchmark", "", f"{len(settings['clips'])} clips. Values are mean ± population SD [number of clips]; incomplete counts are explicit.",
-             "Geometry averages hands within each clip first. Peak VRAM is sampled whole-device use, including its recorded idle baseline.", ""]
+             "Geometry averages hands within each clip first. Peak VRAM is sampled whole-device use, including its recorded idle baseline.", "",
+             "Method-valid support scores each method's valid hand/GT samples; common-valid support restricts scoring to samples valid for every named comparison method and GT. World metrics also require valid camera poses. Intervals never cross missing frames.",
+             "Native infilled predictions count as final valid predictions. Initial alignment is unchanged between support tables; completeness always uses all GT-valid samples. Timing and memory do not depend on scoring support.", ""]
     for support in ("method", "common"):
         title = "Method valid support" if support == "method" else "Common valid support: " + ", ".join(comparison_methods)
         lines.extend([f"## {title}", "", "| Method | Completed | " + " | ".join(LABELS.values()) + " |",

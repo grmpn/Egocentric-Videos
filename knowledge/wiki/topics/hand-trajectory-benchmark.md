@@ -3,8 +3,9 @@
 The [approved TACO plan](../plans/taco-hand-trajectory-benchmark.md) owns scope and
 metric definitions. The benchmark currently has selective TACO ingestion,
 reference preparation, metrics, tables and scientific plots. Complete native
-HaWoR is connected and all five trials are verified; HandFlow's first complete
-bimanual trial and visual conversion checks pass, with four trials remaining.
+HaWoR and HandFlow are connected; all ten trials and their visual conversion
+checks pass. The [five-clip results](../experiments/taco-hand-trajectory-benchmark.md)
+preserve accuracy, component speed, memory and camera-motion evidence.
 The [preflight evidence](../experiments/taco-benchmark-preflight.md) records data
 verification and outstanding release prerequisites.
 
@@ -104,7 +105,13 @@ methods** (defaults to all configured methods). At the user's request, the inter
 comparison names HaWoR and HandFlow; StableHand remains in trial accounting as
 unrun. The report labels the comparison set. A missing comparison method makes
 common-support geometry unavailable; names are never dropped based on results.
-Coverage always uses GT denominators, regardless of scoring support.
+Method support uses each method's valid hand/GT samples; common support uses the
+same samples for every comparison method. World metrics additionally require
+valid camera poses. Native infilled predictions count as final valid samples.
+Initial alignment uses each method's own first-second support and is unchanged
+between tables. Coverage always uses GT denominators, regardless of scoring support;
+timing and memory are independent of it. Both tables coincide in the current
+comparison because both methods have complete final coverage.
 Completed-run throughput and worst peak accompany per-clip averages; failed runs
 remain in trial accounting. Means with fewer clips are labeled by their counts.
 

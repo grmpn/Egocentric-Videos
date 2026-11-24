@@ -311,7 +311,7 @@ HaWoR uses its maintained Conda environment; gravity and scoring use
 `.venv-pipeline`. HandFlow V1 requires Torch 2.7 / CUDA 12.8 and therefore has an
 isolated environment. ViPE uses its pinned upstream lock and a separate native
 extension environment. Native imports, ViPE CUDA geometry and model loading pass;
-the first complete HandFlow bimanual trial passed on 2026-11-24. See local logs in
+all five complete HandFlow bimanual trials passed on 2026-11-24. See local logs in
 `outputs/taco-benchmark/setup-20261124/` and the
 [benchmark topic](../knowledge/wiki/topics/hand-trajectory-benchmark.md).
 

@@ -180,6 +180,7 @@ def test_source_gaps_and_timestamp_mismatch_are_not_interpolated():
 
 @pytest.mark.parametrize("comparison_methods", [None, ["baseline"]])
 def test_report_cli_preserves_missing_trials_and_equal_clip_averages(tmp_path, comparison_methods):
+    import csv
     import json
     from pathlib import Path
     import subprocess
@@ -232,6 +233,11 @@ def test_report_cli_preserves_missing_trials_and_equal_clip_averages(tmp_path, c
     assert summary["missing"]["method"]["completeness"]["mean"] is None
     assert (tmp_path / "wrist-trajectories.pdf").is_file()
     assert (tmp_path / "component-averages.csv").read_text().splitlines()[1] == "baseline,detection,75.0,0.0,2"
+    with (tmp_path / "per-clip.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    speeds = [row for row in rows if row["metric"] == "end_to_end_fps" and row["sequence_id"] == "one"]
+    assert [(row["method"], row["mean"], row["count"]) for row in speeds] == [
+        ("baseline", "15.0", "1"), ("missing", "", "0")]
 
 
 def test_left_hand_inverse_mirror_matches_pixel_and_root_frame_geometry():
