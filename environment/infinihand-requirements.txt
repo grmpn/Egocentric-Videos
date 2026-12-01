@@ -3,8 +3,10 @@
 # Run python -m infinihand.infer from the pinned checkout (no editable install).
 # Maintained Chumpy loads licensed MANO pickles on Python 3.11/NumPy 1.26;
 # upstream's package metadata pins the incompatible legacy 0.70 release.
+--find-links https://data.pyg.org/whl/torch-2.6.0+cu124.html
 torch==2.6.0+cu124
 torchvision==0.21.0+cu124
+torch-scatter==2.1.2+pt26cu124
 numpy==1.26.4
 scipy==1.15.3
 opencv-python==4.11.0.86

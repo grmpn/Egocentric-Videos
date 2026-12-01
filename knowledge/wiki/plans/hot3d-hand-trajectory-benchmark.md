@@ -1,8 +1,8 @@
 # HOT3D hand-trajectory benchmark
 
-Approved · revision 1 · 2026-12-01.
-Approval: user message “The plan is approved”; event
-`20261201-hot3d-implementation-001` in the [December log](../logs/2026-12.jsonl).
+Approved · revision 2 · 2026-12-01.
+Approval: user messages “The plan is approved” and “Approve the gravity amendment”;
+events `20261201-hot3d-implementation-001` and `20261201-hot3d-implementation-009` in the [December log](../logs/2026-12.jsonl).
 The user also explicitly accepted publicly annotated clips.
 
 ## Objective and deliverable
@@ -31,7 +31,9 @@ informs Milestone 3 reconstruction without completing simulation acceptance.
   detector-based inputs. Pin code, weights and settings. StableHand is outside this
   requested roster. No retraining, sweeps or substitute models; faithful adapters,
   instrumentation and required dependencies are included.
-- Apply RGB-estimated gravity consistently, preserving native predictions. Retain
+- Apply RGB-estimated gravity consistently, preserving native predictions. Allow
+  full roll (`max_roll_degrees=180`) for HOT3D; retain finite/negative-pitch checks,
+  existing MAD filtering and the three-inlier minimum. Retain
   [existing metric definitions](taco-hand-trajectory-benchmark.md#scope-and-boundaries):
   initial-aligned wrist error, GT-camera wrist error, wrist SE(3) translation RPE
   at 0.5/2/4 seconds, one-second displacement scale ratio (10 mm GT threshold),

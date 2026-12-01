@@ -82,7 +82,7 @@ def run_released_model(method, prepared, output, root, settings, report):
                    timing_note="Entire upstream subprocess; nested stages below are included, not additive"):
         with (output / "native-console.log").open("w") as log:
             subprocess.run(command, cwd=engine, env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
-    with component(report, "geometry_conversion", settings["frame_count"], frame_unit="hand frames"):
+    with component(report, "geometry_conversion", settings["frame_count"], frame_unit="hand frames") as conversion:
         if infini:
             receipt = read_json(native / "SUCCESS.json")
             report["native_inference"] = receipt
@@ -101,9 +101,17 @@ def run_released_model(method, prepared, output, root, settings, report):
                     stages["ba_" + label] = sum(event["backend"][label] for event in report["camera_ba"]["events"])
             for stage, seconds in stages.items():
                 if isinstance(seconds, (float, int)) and (stage.endswith("seconds") or stage == "model_loading"):
+                    processed, unit = settings["frame_count"], "RGB frames"
+                    if stage == "model_loading":
+                        processed = None
+                    elif stage == "hand_postprocessing_seconds":
+                        processed, unit = report["hand_postprocessing"]["input_valid_hands"], "hand frames"
+                    elif stage.startswith("ba_"):
+                        processed = sum(len(event["selected"]) for event in report["camera_ba"]["events"])
+                        unit = "camera keyframes"
                     report["components"].append({"name": "native_" + stage, "status": "completed",
                         "wall_time_s": seconds, "effective_fps": settings["frame_count"] / seconds if seconds > 0 else None,
-                        "processed_frames": settings["frame_count"], "frame_unit": "RGB frames",
+                        "processed_frames": processed, "frame_unit": unit,
                         "timing_note": "Upstream timing; concurrent camera/hand streams overlap, do not sum"})
         else:
             receipt = read_json(native / "benchmark_timing.json")
@@ -123,6 +131,7 @@ def run_released_model(method, prepared, output, root, settings, report):
                 np.stack([f["mano_rotmat"][:, 0] for f in frames]), np.stack([f["hand_mask"] for f in frames]),
                 np.load(native / "direct_valid.npy"))
         np.savez_compressed(output / "mesh_camera.npz", vertices_camera_m=vertices)
+        conversion["processed_frames"] = int(data["hand_valid"].sum())
     return data
 
 
@@ -153,7 +162,12 @@ def run_egohsi3r_native(root, arguments):
         original = getattr(module, name)
         def measured(*positional, **keywords):
             torch.cuda.synchronize()
-            with component(report, label, count, processed_frames=count,
+            processed, unit = count, "RGB frames"
+            if name == "inference_recurrent_lighter":
+                processed, unit = len(positional[0]), "model views including reset overlaps"
+            elif name == "load_demo_model":
+                processed = None
+            with component(report, label, count, processed_frames=processed, frame_unit=unit,
                            timing_note="Native function boundary, synchronized CUDA; includes stage loading"):
                 result = original(*positional, **keywords)
                 torch.cuda.synchronize()

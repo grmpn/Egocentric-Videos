@@ -133,7 +133,7 @@ def evaluate_benchmark(output_root, settings):
         attempt = read_json(path)
         setup_attempts.append({"directory": str(path.parent),
             **{key: attempt.get(key) for key in ("method", "sequence_id", "status", "performance")},
-            "failure": attempt.get("native_inference", {}).get("failure", attempt.get("failure"))})
+            "failure": attempt.get("failure") or attempt.get("native_inference", {}).get("failure")})
     component_summary = []
     for method in methods:
         names = sorted({row["name"] for row in component_rows if row["method"] == method})
@@ -173,6 +173,8 @@ def evaluate_benchmark(output_root, settings):
              "Geometry averages hands within each clip first. Peak VRAM is sampled whole-device use, including its recorded idle baseline.", "",
              "Method-valid support scores each method's valid hand/GT samples; common-valid support restricts scoring to samples valid for every named comparison method and GT. World metrics also require valid camera poses. Intervals never cross missing frames.",
              "Native infilled predictions count as final valid predictions. Initial alignment is unchanged between support tables; completeness always uses all GT-valid samples. Timing and memory do not depend on scoring support.", ""]
+    if settings.get("dataset") == "hot3d":
+        lines[2:2] = ["**Public-training diagnostic:** these five clips are from train_aria. Selected-clip overlap with model training is unverified; InfiniHand explicitly documents HOT3D training. These results do not establish held-out generalization.", ""]
     lines.extend(["GT-hand / estimated-camera wrist error uses GT hands and estimated cameras with its own first-second yaw/translation fit. Its validity does not depend on predicted hands; common support intersects camera validity and GT hands. No metric scale is fitted.", ""])
     shared = [row for row in trials if (row.get("gpu_context") or {}).get("shared_at_start")]
     if shared:
@@ -219,7 +221,7 @@ def evaluate_benchmark(output_root, settings):
         lines.append(f"| {row['method']} | {row['sequence_id']} | {row['status']} | {str(row['failure'] or '').replace('|', '/')} |")
     if setup_attempts:
         lines.extend(["", "## Preserved setup attempts", "",
-            "Setup failures are excluded from completed-trial means. Their full logs, timing and resource samples remain available; successful retries start from RGB again.", "",
+            "Preserved attempts, including failures and superseded protocols, are excluded from final-trial means. Full logs, timing and resource samples remain available; retries start from RGB again.", "",
             "| Method | Clip | Status | Seconds | Peak VRAM (GiB) | Failure | Evidence |",
             "| --- | --- | --- | --- | --- | --- | --- |"])
         for row in setup_attempts:

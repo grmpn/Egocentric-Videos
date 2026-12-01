@@ -249,6 +249,11 @@ def test_report_cli_preserves_missing_trials_and_equal_clip_averages(tmp_path, c
     (failed_setup / "run.json").write_text(json.dumps({"method": "baseline", "sequence_id": "one",
         "status": "failed", "performance": {"wall_time_s": 111, "peak_vram_gib": 8.7},
         "native_inference": {"failure": {"type": "ModuleNotFoundError", "message": "missing dependency"}}}))
+    gravity_setup = tmp_path / "setup-attempts" / "baseline-two-gravity-filter"
+    gravity_setup.mkdir()
+    (gravity_setup / "run.json").write_text(json.dumps({"method": "baseline", "sequence_id": "two",
+        "status": "failed", "native_inference": {"status": "completed", "failure": None},
+        "failure": {"type": "ValueError", "message": "Insufficient gravity support"}}))
     for seq, shift in (("one", .01), ("two", .03)):
         gt, pred = trajectory(), trajectory()
         pred["joints_camera_m"] += shift
@@ -269,8 +274,9 @@ def test_report_cli_preserves_missing_trials_and_equal_clip_averages(tmp_path, c
                     "--output", str(tmp_path), "--stage", "evaluate"], check=True, capture_output=True, text=True)
     report = json.loads((tmp_path / "evaluation.json").read_text())
     assert len(report["trials"]) == 4
-    assert len(report["setup_attempts"]) == 1
+    assert len(report["setup_attempts"]) == 2
     assert report["setup_attempts"][0]["failure"]["type"] == "ModuleNotFoundError"
+    assert report["setup_attempts"][1]["failure"]["message"] == "Insufficient gravity support"
     summary = report["summary"]
     assert summary["baseline"]["method"]["gt_camera_wrist_error"]["mean"] == pytest.approx(np.sqrt(3) * 20)
     common = summary["baseline"]["common"]["gt_camera_wrist_error"]

@@ -142,6 +142,8 @@ def run_method(method, sequence_id, output_root, settings, root, *, started=None
             from egocentric_pipeline.tracking.released_hand_models import run_released_model
             data = run_released_model(method, prepared, output, root, settings, report)
         gravity_settings = read_json(root / "configs/defaults/gravity_alignment.json")
+        if "gravity_max_roll_degrees" in settings:
+            gravity_settings["max_roll_degrees"] = settings["gravity_max_roll_degrees"]
         diagnostics = {}
         with component(report, "rgb_gravity", settings["frame_count"], frame_unit="GeoCalib frames") as stage:
             try:

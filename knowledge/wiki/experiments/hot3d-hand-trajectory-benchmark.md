@@ -1,8 +1,9 @@
 # HOT3D hand-trajectory benchmark
 
-Implementation in progress, 2026-12-01. The [approved plan](../plans/hot3d-hand-trajectory-benchmark.md)
+Trials in progress, 2026-12-01. The [approved plan](../plans/hot3d-hand-trajectory-benchmark.md)
 replaces active TACO evaluation; [TACO results](taco-hand-trajectory-benchmark.md)
-remain historical. No HOT3D model trial has completed yet.
+remain historical. The final 25-trial evaluation is in progress under approved revision 2.
+Two original HaWoR attempts and interim reports are preserved separately.
 
 ## Frozen inputs and verified geometry
 
@@ -26,6 +27,10 @@ view with 110-degree horizontal field of view and clockwise 90-degree rotation.
 Per-frame source intrinsics can vary. Cached projection maps match the official
 warp pixel for pixel on three real frames. Camera poses do not condition the warp.
 Each timed trial repeats preparation from the original archive.
+The rectified focal lengths are 358.506 px and principal point is (511.5, 511.5).
+HandFlow and InfiniHand receive the full intrinsics. HaWoR receives the focal
+length and retains its native image-centre principal point (512, 512), a 0.5 px
+approximation. EgoHSI3R's unchanged detector/RGB path estimates intrinsics.
 
 GT uses official MANO PCA decoding, physical wrist positions, metres and Z-up world
 coordinates. Common fingertip vertices preserve the previous benchmark convention.
@@ -45,6 +50,15 @@ GT hands and both cameras, independently of predicted hands; a degenerate fit is
 unavailable. Common support intersects the appropriate validity mask for each metric.
 One-second camera translation/rotation SE(3) RPE and camera excursions are also
 reported. Existing hand metrics and aggregation are retained.
+
+Revision 2 accepts full roll for RGB gravity (`max_roll_degrees=180`) while
+retaining finite estimates, negative pitch, the existing world-up MAD filters
+and three-inlier minimum. The user approved this after the inherited 10-degree
+prior rejected all 50 samples on clip-003108 despite 13–21-degree consistent
+head tilt and successful native inference. No GT gravity enters prediction.
+Both initial HaWoR trials are rerun from RGB under the same amended protocol as
+every other method. Original attempts are under `setup-attempts/gravity-roll10-hawor-*`;
+their report/relocation record is under `protocol-attempts/gravity-roll10-report/`.
 
 The 20 focused checks pass, including perfect-camera zero error with arbitrary or
 missing predicted hands, gap handling, hand order, transforms, rectification and
@@ -66,7 +80,10 @@ package dependency declaration. All three pipeline/new-method environments pass
 dependency checks; InfiniHand's entire released checkpoint loads successfully.
 EgoHSI3R's 5,930,084,370-byte checkpoint matches the official SHA-256 and also
 loads completely; OmegaConf is required to deserialize its training metadata.
-Its documented optional RoPE extension is being compiled for accelerated inference.
+Its documented optional RoPE extension is compiled and GPU-verified. InfiniHand's
+DROID/LieTorch kernels and BA runtime also pass GPU initialization; the matching
+PyG `torch-scatter` wheel is an additional required BA dependency. Model sources
+remain unchanged. HaWoR trials started at 19:06 UTC after all setup completed.
 
 The user authorized starting after all setup completes even if the other account's
 IsaacLab simulation remains on the GPU. Such timings will be labeled as shared-GPU
@@ -81,5 +98,5 @@ Local, ignored evidence (not available in a fresh clone):
 - `outputs/hot3d-benchmark/preparation-attempts/constant-source-calibration/`:
   preserved initial failure; fixed by respecting per-frame source calibration.
 
-Next: finish the CUDA extension setup, execute all 25 trials, then
+Next: execute all 25 trials, then
 validate scores, prediction overlays and the two synchronized comparison videos.
