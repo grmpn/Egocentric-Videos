@@ -1,9 +1,12 @@
 # HOT3D hand-trajectory benchmark
 
-Trials in progress, 2026-12-01. The [approved plan](../plans/hot3d-hand-trajectory-benchmark.md)
+Trials paused by the user, 2026-12-01. The [approved plan](../plans/hot3d-hand-trajectory-benchmark.md)
 replaces active TACO evaluation; [TACO results](taco-hand-trajectory-benchmark.md)
-remain historical. The final 25-trial evaluation is in progress under approved revision 2.
-Two original HaWoR attempts and interim reports are preserved separately.
+remain historical. Twenty-one of 25 trials completed under approved revision 2:
+five each for HaWoR, HandFlow and both InfiniHand configurations, and one for
+EgoHSI3R. The user stopped further trials until GPU availability improves and
+requested one all-method MANO video plus the first EgoHSI3R result. Original and
+interrupted attempts are preserved separately; full benchmark acceptance remains open.
 
 ## Frozen inputs and verified geometry
 
@@ -119,7 +122,9 @@ Local, ignored evidence (not available in a fresh clone):
 HaWoR completed all five revised trials at 19:40 UTC; HandFlow at 19:55 UTC;
 InfiniHand raw at 20:11 UTC; refined InfiniHand at 20:28 UTC.
 These equal-hand/equal-clip means use method-valid support; all-method
-common support remains unavailable until the other methods finish.
+common support is currently available only for clip-002772, where all five methods
+completed. The following four-method means cover all five clips; the single
+EgoHSI3R trial is reported separately below.
 
 | Method | Initial wrist (mm) | GT-camera wrist (mm) | GT-hand / estimated-camera wrist (mm) | Final coverage (%) | End-to-end FPS | Worst device VRAM (GiB) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -159,5 +164,49 @@ The diagnostic is saved in `hawor-gravity-review.json`; GT is used only for this
 post-run check. The first four clips' reconstructed mesh joints match scored
 exports exactly in `setup-20261201/r2-hawor-geometry.log`.
 
-Next: finish EgoHSI3R, then validate
-all scores, prediction overlays and the two synchronized comparison videos.
+## First EgoHSI3R trial and requested comparison video
+
+`clip-002772`, 150 frames. Scores use EgoHSI3R-valid support; GT-hand support uses
+all 150 frames for each hand independently of predicted-hand availability.
+
+| Metric | Left | Right |
+| --- | --- | --- |
+| Initial-aligned wrist error (mm) | 30.18 | 27.89 |
+| GT-camera wrist error (mm) | 42.70 | 42.21 |
+| GT-hand / estimated-camera wrist error (mm) | 23.27 | 21.64 |
+| Wrist translation RPE, 0.5 s (mm) | 35.57 | 27.41 |
+| Wrist translation RPE, 2 s (mm) | 39.02 | 41.88 |
+| Wrist translation RPE, 4 s (mm) | unavailable | 49.48 |
+| One-second displacement scale ratio | 1.452 | 1.998 |
+| Finger PA-MPJPE (mm) | 6.41 | 5.11 |
+| Final / direct / infilled coverage (%) | 60 / 56 / 4 | 100 / 100 / 0 |
+
+The left hand has no uninterrupted valid four-second interval. Camera coverage is
+100%; one-second camera translation/rotation RPE is 16.34 mm / 1.37 degrees.
+Predicted camera excursion is 0.108 m / 23.73 degrees, versus GT 0.051 m / 20.62 degrees.
+End-to-end time is 486.30 s (0.308 FPS), with 22.18 GiB whole-device peak and a
+13.33 GiB starting baseline on the shared GPU. Native joint hand/camera/scene
+prediction takes 37.36 s for 157 views including reset overlaps; native artifact
+export takes 222.03 s. The adapter verifies exactly 150 original source indices,
+native camera poses, hand identity, masks and geometry. Final/direct/infilled
+hand-frame counts are 240/234/6. First/middle/last joint overlays were inspected.
+
+The requested [six-panel video](../../../outputs/hot3d-benchmark/hot3d-five-20261201/mano-videos/clip-002772.mp4)
+shows GT / HaWoR / HandFlow above InfiniHand raw / InfiniHand BA + post / EgoHSI3R.
+All 150 frames are synchronized at 30 FPS, 2880×2048, five seconds. Left hands are
+blue and right hands orange; missing and infilled states are labeled. Rendering
+does not use GT fitting or real-scene depth occlusion. First/middle/last previews
+were inspected. Encoded timestamps, dimensions, frame count and full decode pass;
+the [render record](../../../outputs/hot3d-benchmark/hot3d-five-20261201/mano-videos/clip-002772.json)
+records geometry agreement within 1e-5 m and no failed method panels.
+
+All 21 completed trials' RGB files are byte-identical to their frozen references,
+with exact source mapping (`setup-20261201/paused-21-trial-input-check.log`).
+The [report](../../../outputs/hot3d-benchmark/hot3d-five-20261201/comparison.md)
+and CSV/JSON files retain all criteria, counts, components and preserved attempts.
+
+The queue and active second EgoHSI3R trial were stopped at the user's request.
+That interrupted attempt is under `setup-attempts/user-paused-egohsi3r-clip-003108`;
+its final directory is free for a fresh-RGB retry. After the user resumes with GPU
+availability, run the remaining four EgoHSI3R clips, refresh common-support scores,
+and produce the second planned video. No automatic restart is scheduled.

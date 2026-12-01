@@ -65,3 +65,8 @@ hands. Inspect GT and prediction overlays, equal-axis wrist plots, and decoded
 under `outputs/hot3d-benchmark/`. Document short-clip, GT-fitting and training-overlap
 limitations, update wiki/status/logs, and commit verified work. [Preflight](../experiments/hot3d-benchmark-preflight.md)
 records source evidence and remaining execution checks.
+
+Execution pause, 2026-12-01: after the first successful EgoHSI3R trial, the user
+requested stopping further trials until GPU availability improves and delivering
+one all-method MANO video plus that trial's results now. Four EgoHSI3R trials and
+the second planned video remain deferred; this does not mark full acceptance complete.
