@@ -1,0 +1,85 @@
+# HOT3D hand-trajectory benchmark
+
+Implementation in progress, 2026-12-01. The [approved plan](../plans/hot3d-hand-trajectory-benchmark.md)
+replaces active TACO evaluation; [TACO results](taco-hand-trajectory-benchmark.md)
+remain historical. No HOT3D model trial has completed yet.
+
+## Frozen inputs and verified geometry
+
+Five 150-frame `train_aria` clips from distinct recordings/participants were selected
+with Python seed 42 and inspected before inference. This is a public-training-split
+diagnostic, with unknown selected-clip training overlap, not held-out evidence.
+InfiniHand explicitly lists HOT3D in its released training documentation. Exact
+selected-clip overlap is unverified for every method, including HaWoR, HandFlow
+and EgoHSI3R; see the [source review](hot3d-benchmark-preflight.md#released-method-paths).
+
+| Clip | Interaction observed in RGB | GT camera excursion (m / degrees) |
+| --- | --- | --- |
+| clip-002772 | Tabletop container manipulation | 0.051 / 20.6 |
+| clip-003108 | Spatula and toy fruit | 0.119 / 17.4 |
+| clip-003263 | Lifting/handling a keyboard | 0.243 / 27.7 |
+| clip-002899 | Eyeglasses and reaching for a keyboard | 0.112 / 9.5 |
+| clip-002416 | Picking items from a fruit bowl | 0.453 / 57.0 |
+
+The official toolkit projects native Aria RGB into a fixed 1024-square pinhole
+view with 110-degree horizontal field of view and clockwise 90-degree rotation.
+Per-frame source intrinsics can vary. Cached projection maps match the official
+warp pixel for pixel on three real frames. Camera poses do not condition the warp.
+Each timed trial repeats preparation from the original archive.
+
+GT uses official MANO PCA decoding, physical wrist positions, metres and Z-up world
+coordinates. Common fingertip vertices preserve the previous benchmark convention.
+All 1,500 hand frames have fitted GT; visibility does not determine GT validity.
+Small field-of-view exits remain in the evaluation. Source timestamps are retained
+exactly; 30 Hz is the video playback grid. The largest difference is 1.675 ms in
+clip-002899, which gives 119 instead of 120 eligible one-second camera pairs at the
+existing 0.1 ms interval tolerance. No timestamps or thresholds were silently changed.
+
+## Added diagnostic and retained criteria
+
+The [evaluator](../../../src/egocentric_pipeline/evaluation/hand_trajectory.py)
+adds GT-hand/estimated-camera wrist error. It transports GT camera-relative wrists
+through estimated cameras, applies RGB-estimated gravity, then fits its own shared
+yaw/translation over the first second. No scale is fitted. Its support depends on
+GT hands and both cameras, independently of predicted hands; a degenerate fit is
+unavailable. Common support intersects the appropriate validity mask for each metric.
+One-second camera translation/rotation SE(3) RPE and camera excursions are also
+reported. Existing hand metrics and aggregation are retained.
+
+The 20 focused checks pass, including perfect-camera zero error with arbitrary or
+missing predicted hands, gap handling, hand order, transforms, rectification and
+report aggregation. All five first/middle/last GT overlays were inspected.
+The broader clip/export/gravity/resource suite also passes: 100 checks in
+`outputs/hot3d-benchmark/setup-20261201/integration-tests.log`.
+
+## Execution and evidence
+
+Settings: [hot3d_benchmark.json](../../../configs/experiments/hot3d_benchmark.json).
+The roster is HaWoR, HandFlow, InfiniHand v1 raw, InfiniHand v1 default BA/hand
+postprocessing, and detector-input EgoHSI3R. Released revisions and checkpoint
+revisions are pinned in settings. InfiniHand and EgoHSI3R use isolated Python 3.11
+environments. EgoHSI3R's unavailable upstream Chumpy commit is replaced by the
+existing project's maintained revision; no model source changes are made.
+InfiniHand also uses maintained Chumpy for Python 3.11 compatibility and runs
+directly from its checkout rather than installing upstream's conflicting legacy
+package dependency declaration. All three pipeline/new-method environments pass
+dependency checks; InfiniHand's entire released checkpoint loads successfully.
+EgoHSI3R's 5,930,084,370-byte checkpoint matches the official SHA-256 and also
+loads completely; OmegaConf is required to deserialize its training metadata.
+Its documented optional RoPE extension is being compiled for accelerated inference.
+
+The user authorized starting after all setup completes even if the other account's
+IsaacLab simulation remains on the GPU. Such timings will be labeled as shared-GPU
+measurements; the competing process and memory baseline will be recorded.
+
+Local, ignored evidence (not available in a fresh clone):
+
+- `outputs/hot3d-benchmark/hot3d-five-20261201/`: prepared references, `settings.json`,
+  `clips.json`, `gt-review.json` and `reference-overlays.png`.
+- `outputs/hot3d-benchmark/setup-20261201/`: `geometry-camera-tests-retry.log`
+  (20 passed), `warp-parity.log`, CLI/import checks, download/install/build logs.
+- `outputs/hot3d-benchmark/preparation-attempts/constant-source-calibration/`:
+  preserved initial failure; fixed by respecting per-frame source calibration.
+
+Next: finish the CUDA extension setup, execute all 25 trials, then
+validate scores, prediction overlays and the two synchronized comparison videos.

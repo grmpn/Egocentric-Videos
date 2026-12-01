@@ -1,0 +1,103 @@
+{
+  "dataset_revision": "30fe9674782f32e1e5edba98476b6ff4300132c5",
+  "source_root": "data/source/hot3d",
+  "frame_count": 150,
+  "fps": 30.0,
+  "methods": [
+    "hawor",
+    "handflow",
+    "infinihand_raw",
+    "infinihand_refined",
+    "egohsi3r"
+  ],
+  "comparison_methods": [
+    "hawor",
+    "handflow",
+    "infinihand_raw",
+    "infinihand_refined",
+    "egohsi3r"
+  ],
+  "gt_up_world": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "selection": "Seed 42 Python shuffle of official train/Aria clip IDs; first five distinct source recordings and participants. Candidate RGB/GT inspection precedes inference; frozen after verification. Frozen after first/middle/last GT overlay inspection on 2026-12-01T18:39:32Z.",
+  "plot_sequence_id": "clip-002772",
+  "clips": [
+    {
+      "sequence_id": "clip-002772",
+      "source_sequence_id": "P0011_dbf1ebb7",
+      "split": "train_aria",
+      "clip_id": 2772,
+      "frame_count": 150,
+      "interaction": "Tabletop container manipulation"
+    },
+    {
+      "sequence_id": "clip-003108",
+      "source_sequence_id": "P0014_6db96fd0",
+      "split": "train_aria",
+      "clip_id": 3108,
+      "frame_count": 150,
+      "interaction": "Moving a spatula over toy fruit"
+    },
+    {
+      "sequence_id": "clip-003263",
+      "source_sequence_id": "P0015_4e5d1c14",
+      "split": "train_aria",
+      "clip_id": 3263,
+      "frame_count": 150,
+      "interaction": "Lifting and handling a keyboard"
+    },
+    {
+      "sequence_id": "clip-002899",
+      "source_sequence_id": "P0012_915e71c6",
+      "split": "train_aria",
+      "clip_id": 2899,
+      "frame_count": 150,
+      "interaction": "Handling eyeglasses and reaching for a keyboard"
+    },
+    {
+      "sequence_id": "clip-002416",
+      "source_sequence_id": "P0009_e71e2f24",
+      "split": "train_aria",
+      "clip_id": 2416,
+      "frame_count": 150,
+      "interaction": "Picking items from a fruit bowl"
+    }
+  ],
+  "initial_alignment_s": 1.0,
+  "rpe_intervals_s": [
+    0.5,
+    2.0,
+    4.0
+  ],
+  "scale_interval_s": 1.0,
+  "scale_min_gt_displacement_m": 0.01,
+  "timestamp_tolerance_s": 0.0001,
+  "resource_sample_interval_s": 0.1,
+  "seed": 42,
+  "hawor_revision": "66c7d4108d58a716deccd192cb7645170cdc7bd7",
+  "handflow_revision": "d0f429b6355058fcd4366fbde18ccbfd7c871628",
+  "handflow_weights_revision": "3ca50e4afececc8a7bc361b74954c77307bd0a5f",
+  "dataset_name": "HOT3D",
+  "dataset": "hot3d",
+  "render_sequence_ids": [
+    "clip-002772",
+    "clip-003108"
+  ],
+  "rectification": {
+    "size_wh": [
+      1024,
+      1024
+    ],
+    "horizontal_fov_deg": 110,
+    "rotation": "90 degrees clockwise from native Aria RGB"
+  },
+  "toolkit_revision": "1aed9608616f62b6468c9c1a1042d60e9c210c70",
+  "hot3d_source_revision": "2aaf8d1c265feba21f2d05610188983481b13b23",
+  "infinihand_revision": "21f23f8e1b301802a5a142d35496d4012bef1682",
+  "infinihand_weights_revision": "afdb25daabc1017094ede209fdd5734244612a07",
+  "egohsi3r_revision": "2153d2658fe86a3ca1595b4335306390cb582ead",
+  "egohsi3r_weights_revision": "52f582e9771028052c9b47a9848b42bb64296d34"
+}

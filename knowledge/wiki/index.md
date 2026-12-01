@@ -39,8 +39,9 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Topics and evidence
 
-- [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — currently implemented TACO preparation and reusable scoring/report contracts; approved HOT3D adaptation is in progress.
+- [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — active HOT3D preparation, method adapters and scoring/report contracts; historical TACO workflow preserved.
 - [HOT3D benchmark preflight](experiments/hot3d-benchmark-preflight.md) — public split decision, rectification needs, released new-method paths and camera-error interpretation; static review, no HOT3D runs yet.
+- [HOT3D benchmark evidence](experiments/hot3d-hand-trajectory-benchmark.md) — frozen five-clip selection, verified references and metric checks; model setup and execution in progress.
 - [TACO benchmark results](experiments/taco-hand-trajectory-benchmark.md) — completed two-method accuracy, component speed, memory, camera-motion diagnostics and visual evidence; StableHand remains unrun.
 - [TACO benchmark preflight](experiments/taco-benchmark-preflight.md) — official sources, verified reference geometry/camera motion, release history and StableHand recreation feasibility.
 - [Trajectory comparison](topics/trajectory-comparison.md) — controlled shared perception, camera/wrist geometry, pairwise metrics, timing and checkpoint provenance.

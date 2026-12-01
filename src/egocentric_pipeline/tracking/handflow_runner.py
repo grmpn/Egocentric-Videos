@@ -176,8 +176,12 @@ def handflow_prediction(prepared, output, root, settings, clip, report):
         raise ValueError("HandFlow source or pinned submodules have tracked changes")
     report["engine"] = {"revision": revision, "weights_revision": settings["handflow_weights_revision"],
         "submodules": subprocess.check_output(["git", "-C", str(engine), "submodule", "status", "--recursive"], text=True).splitlines()}
-    matrix = np.loadtxt(source_paths(settings["source_root"], clip)["intrinsics"])
-    intrinsics = matrix[0, 0], matrix[1, 1], matrix[0, 2], matrix[1, 2]
+    if settings.get("dataset") == "hot3d":
+        calibration = read_json(prepared.metadata_path.parent / "intrinsics.json")
+        intrinsics = tuple(calibration[key] for key in ("fx", "fy", "cx", "cy"))
+    else:
+        matrix = np.loadtxt(source_paths(settings["source_root"], clip)["intrinsics"])
+        intrinsics = matrix[0, 0], matrix[1, 1], matrix[0, 2], matrix[1, 2]
     environment = os.environ.copy()
     assets = root / "data/models/handflow"
     environment.update(HAMER_CKPT=str(assets / "_DATA/hamer_ckpts/checkpoints/hamer.ckpt"),

@@ -104,7 +104,7 @@ def evaluate_benchmark(output_root, settings):
             run = runs[method]
             trial = {"method": method, "sequence_id": seq, "status": run["status"],
                      "frame_count": len(reference["timestamp_s"]), "failure": run.get("failure"),
-                     "performance": run.get("performance", {}), "scores": {}}
+                     "performance": run.get("performance", {}), "gpu_context": run.get("gpu_context"), "scores": {}}
             if method in predictions:
                 trial["camera_diagnostics"] = camera_diagnostics(predictions[method], reference, settings)
                 for support_name, mask in (("method", None), ("common", common)):
@@ -124,6 +124,10 @@ def evaluate_benchmark(output_root, settings):
                     **{key: stage.get(key) for key in ("name", "wall_time_s", "effective_fps", "processed_frames", "frame_unit", "status", "timing_note")}})
             trials.append(trial)
     summary = aggregate_trials(trials, methods, len(settings["clips"]))
+    camera_summary = {method: {key: average([
+        row["camera_diagnostics"][key]["value"] for row in trials
+        if row["method"] == method and "camera_diagnostics" in row])
+        for key in ("translation_rpe_1s", "rotation_rpe_1s")} for method in methods}
     setup_attempts = []
     for path in sorted((output_root / "setup-attempts").glob("*/run.json")):
         attempt = read_json(path)
@@ -140,7 +144,8 @@ def evaluate_benchmark(output_root, settings):
     report = {"settings": settings,
               "aggregation": "Mean of available hand metrics, then equal-weight clip mean; count and population SD retained. Missing is null.",
               "common_support_methods": comparison_methods, "trials": trials, "summary": summary,
-              "component_summary": component_summary, "setup_attempts": setup_attempts}
+              "component_summary": component_summary, "camera_summary": camera_summary,
+              "setup_attempts": setup_attempts}
     write_json(output_root / "evaluation.json", report, overwrite=True)
     write_csv(output_root / "per-hand.csv", hand_rows, ["method", "sequence_id", "support", "hand", "metric", "value", "samples", "unit", "reduction", "low_motion_pairs"])
     write_csv(output_root / "components.csv", component_rows, ["method", "sequence_id", "name", "wall_time_s", "effective_fps", "processed_frames", "frame_unit", "status", "timing_note"])
@@ -148,6 +153,8 @@ def evaluate_benchmark(output_root, settings):
     averages = [{"method": method, "support": support, "metric": key, **values}
                 for method, result in summary.items() for support in ("method", "common", "performance")
                 for key, values in result[support].items()]
+    averages.extend({"method": method, "support": "camera", "metric": key, **values}
+                    for method, metrics in camera_summary.items() for key, values in metrics.items())
     write_csv(output_root / "averages.csv", averages, ["method", "support", "metric", "mean", "std", "count"])
     per_clip = [{"method": row["method"], "sequence_id": row["sequence_id"], "status": row["status"],
                  "support": support, "metric": name,
@@ -157,12 +164,19 @@ def evaluate_benchmark(output_root, settings):
     per_clip.extend({"method": row["method"], "sequence_id": row["sequence_id"], "status": row["status"],
                      "support": "performance", "metric": name, **average([row["performance"].get(name)])}
                     for row in trials for name in ("end_to_end_fps", "peak_vram_gib"))
+    per_clip.extend({"method": row["method"], "sequence_id": row["sequence_id"], "status": row["status"],
+                     "support": "camera", "metric": name, **average([row["camera_diagnostics"][name]["value"]])}
+                    for row in trials if "camera_diagnostics" in row
+                    for name in ("translation_rpe_1s", "rotation_rpe_1s"))
     write_csv(output_root / "per-clip.csv", per_clip, ["method", "sequence_id", "status", "support", "metric", "mean", "std", "count"])
     lines = [f"# {settings.get('dataset_name', 'TACO')} hand-trajectory benchmark", "", f"{len(settings['clips'])} clips. Values are mean ± population SD [number of clips]; incomplete counts are explicit.",
              "Geometry averages hands within each clip first. Peak VRAM is sampled whole-device use, including its recorded idle baseline.", "",
              "Method-valid support scores each method's valid hand/GT samples; common-valid support restricts scoring to samples valid for every named comparison method and GT. World metrics also require valid camera poses. Intervals never cross missing frames.",
              "Native infilled predictions count as final valid predictions. Initial alignment is unchanged between support tables; completeness always uses all GT-valid samples. Timing and memory do not depend on scoring support.", ""]
     lines.extend(["GT-hand / estimated-camera wrist error uses GT hands and estimated cameras with its own first-second yaw/translation fit. Its validity does not depend on predicted hands; common support intersects camera validity and GT hands. No metric scale is fitted.", ""])
+    shared = [row for row in trials if (row.get("gpu_context") or {}).get("shared_at_start")]
+    if shared:
+        lines.extend([f"**Shared GPU timing:** {len(shared)} trials started with another compute process on the RTX 4090. The GPU was not fully idle; runtime/FPS can reflect contention and peak memory includes other applications. Per-trial run.json records the process snapshot and device baseline.", ""])
     for support in ("method", "common"):
         title = "Method valid support" if support == "method" else "Common valid support: " + ", ".join(comparison_methods)
         lines.extend([f"## {title}", "", "| Method | Completed | " + " | ".join(LABELS.values()) + " |",
@@ -188,6 +202,12 @@ def evaluate_benchmark(output_root, settings):
                 str(camera["translation_rpe_1s"]["samples"]),
                 cell((camera["predicted_excursion"] or {}).get("max_translation_m")),
                 cell((camera["reference_excursion"] or {}).get("max_translation_m"))]) + " |")
+    lines.extend(["", "Equal-clip camera means ± population SD [clips]:", "",
+                  "| Method | Translation RPE (mm) | Rotation RPE (degrees) |", "| --- | --- | --- |"])
+    for method, metrics in camera_summary.items():
+        cells = ["— [0]" if value["mean"] is None else f"{value['mean']:.3f} ± {value['std']:.3f} [{value['count']}]"
+                 for value in metrics.values()]
+        lines.append(f"| {method} | " + " | ".join(cells) + " |")
     lines.extend(["", "## Component effective FPS", "", "Each component uses 150 / stage seconds. Actual processed frame counts and timing boundaries are in components.csv.",
                   "", "| Method | Component | Mean FPS | SD | Clips |", "| --- | --- | --- | --- | --- |"])
     for row in component_summary:

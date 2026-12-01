@@ -17,6 +17,10 @@ chumpy @ git+https://github.com/mattloper/chumpy@580566eafc9ac68b2614b64d6f7aaa8
 joblib==1.6.0
 psutil==7.2.2
 pytest==8.4.2
+# HOT3D calibrated fisheye warping; official MANO reference decoder.
+hand_tracking_toolkit @ git+https://github.com/facebookresearch/hand_tracking_toolkit@1aed9608616f62b6468c9c1a1042d60e9c210c70
+webdataset==1.0.2
+braceexpand==0.1.7
 
 # Existing workspace/viewer and CUDA sparse least-squares dependencies.
 scikit-robot==0.3.39

@@ -8,6 +8,12 @@
 /external/HandFlow/
 /external/StableHand/
 /external/TACO-Instructions/
+/external/hot3d/
+/external/hand_tracking_toolkit/
+/external/InfiniHand/
+/external/EgoHSI3R/
+/.venv-infinihand/
+/.venv-egohsi3r/
 /.venv-amb3r/
 /.venv-handflow/
 /.venv-vipe/

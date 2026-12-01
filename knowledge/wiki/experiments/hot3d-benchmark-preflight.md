@@ -1,9 +1,10 @@
 # HOT3D benchmark preflight
 
-Read-only source and local-code review on **2026-12-01**. The
-[draft plan](../plans/hot3d-hand-trajectory-benchmark.md) owns proposed scope.
-No HOT3D inputs or new model weights have been downloaded, no new dependencies
-installed, and no HOT3D inference or geometry validation performed in this session.
+Historical planning review on **2026-12-01**, before implementation approval.
+The statements below describe that review's state, when no HOT3D inputs, new
+weights, dependencies or local geometry checks had been prepared. The plan is
+[now approved](../plans/hot3d-hand-trajectory-benchmark.md); current execution and
+validation belong to [HOT3D benchmark evidence](hot3d-hand-trajectory-benchmark.md).
 
 ## Dataset and selection
 
