@@ -100,21 +100,30 @@ Local, ignored evidence (not available in a fresh clone):
 - `outputs/hot3d-benchmark/preparation-attempts/constant-source-calibration/`:
   preserved initial failure; fixed by respecting per-frame source calibration.
 
-HaWoR completed all five revised trials at 19:40 UTC; HandFlow completed five at
-19:55 UTC. These equal-hand/equal-clip means use method-valid support; all-method
+HaWoR completed all five revised trials at 19:40 UTC; HandFlow at 19:55 UTC;
+InfiniHand raw at 20:11 UTC. These equal-hand/equal-clip means use method-valid support; all-method
 common support remains unavailable until the other methods finish.
 
 | Method | Initial wrist (mm) | GT-camera wrist (mm) | GT-hand / estimated-camera wrist (mm) | Final coverage (%) | End-to-end FPS | Worst device VRAM (GiB) |
 | --- | --- | --- | --- | --- | --- | --- |
 | HaWoR | 54.16 | 27.09 | 25.92 | 99.80 | 0.648 | 15.17 |
 | HandFlow | 72.31 | 43.59 | 45.50 | 100.00 | 0.853 | 15.20 |
+| InfiniHand raw | 87.19 | 71.60 | 67.55 | 100.00 | 0.791 | 23.37 |
 
 The local `comparison.md` and CSV/JSON outputs include every retained criterion,
 dispersion, per-hand/per-clip values and components. No competing compute process
-was reported at any of these ten trial starts. All 15 HandFlow overlay panels
+was reported at any of these fifteen trial starts. All 15 HandFlow overlay panels
 were inspected, including a large native left-hand error at the beginning of the
 fruit-bowl clip. The first clip's mirrored-left and right meshes agree with all
 scored joints within 1.2e-7 m (`setup-20261201/r2-handflow-first-geometry.log`).
+
+All 15 raw InfiniHand overlay panels were inspected. Its first native export
+preserves vertices/non-tip camera joints exactly and agrees with native world
+coordinates within 1e-6 m after hand-order conversion. The released timing label
+`camera_estimation_seconds` measures the full overlapped backbone/detection and
+hand/camera-head pipeline. Its GPU stage sums overlap; they must not be added or
+interpreted as independently executed stages. Full uncached end-to-end timing
+also includes loading, preparation, geometry, gravity and export.
 
 All 15 HaWoR overlay panels were inspected. Clip-003263 has a 36.14-degree
 disagreement between predicted and GT up vectors expressed in their respective
@@ -125,5 +134,5 @@ The diagnostic is saved in `hawor-gravity-review.json`; GT is used only for this
 post-run check. The first four clips' reconstructed mesh joints match scored
 exports exactly in `setup-20261201/r2-hawor-geometry.log`.
 
-Next: finish both InfiniHand configurations and EgoHSI3R, then validate
+Next: finish refined InfiniHand and EgoHSI3R, then validate
 all scores, prediction overlays and the two synchronized comparison videos.
