@@ -100,12 +100,21 @@ Local, ignored evidence (not available in a fresh clone):
 - `outputs/hot3d-benchmark/preparation-attempts/constant-source-calibration/`:
   preserved initial failure; fixed by respecting per-frame source calibration.
 
-HaWoR completed all five revised trials at 19:40 UTC: equal-clip mean initial
-wrist error 54.16 mm, GT-camera error 27.09 mm, GT-hand/estimated-camera error
-25.92 mm, final coverage 99.80%, and mean end-to-end speed 0.648 FPS. These are
-method-valid results; all-method common support remains unavailable until the
-other methods finish. Worst sampled device memory is 15.17 GiB. No competing
-compute process was reported at any of the five trial starts.
+HaWoR completed all five revised trials at 19:40 UTC; HandFlow completed five at
+19:55 UTC. These equal-hand/equal-clip means use method-valid support; all-method
+common support remains unavailable until the other methods finish.
+
+| Method | Initial wrist (mm) | GT-camera wrist (mm) | GT-hand / estimated-camera wrist (mm) | Final coverage (%) | End-to-end FPS | Worst device VRAM (GiB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| HaWoR | 54.16 | 27.09 | 25.92 | 99.80 | 0.648 | 15.17 |
+| HandFlow | 72.31 | 43.59 | 45.50 | 100.00 | 0.853 | 15.20 |
+
+The local `comparison.md` and CSV/JSON outputs include every retained criterion,
+dispersion, per-hand/per-clip values and components. No competing compute process
+was reported at any of these ten trial starts. All 15 HandFlow overlay panels
+were inspected, including a large native left-hand error at the beginning of the
+fruit-bowl clip. The first clip's mirrored-left and right meshes agree with all
+scored joints within 1.2e-7 m (`setup-20261201/r2-handflow-first-geometry.log`).
 
 All 15 HaWoR overlay panels were inspected. Clip-003263 has a 36.14-degree
 disagreement between predicted and GT up vectors expressed in their respective
@@ -116,5 +125,5 @@ The diagnostic is saved in `hawor-gravity-review.json`; GT is used only for this
 post-run check. The first four clips' reconstructed mesh joints match scored
 exports exactly in `setup-20261201/r2-hawor-geometry.log`.
 
-Next: finish HandFlow, both InfiniHand configurations and EgoHSI3R, then validate
+Next: finish both InfiniHand configurations and EgoHSI3R, then validate
 all scores, prediction overlays and the two synchronized comparison videos.
