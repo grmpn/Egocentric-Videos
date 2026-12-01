@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from egocentric_pipeline.evaluation.hand_trajectory import (
-    HANDS, evaluate_trajectory, level_world, load_trajectory, metric_support,
+    HANDS, camera_diagnostics, evaluate_trajectory, level_world, load_trajectory, metric_support,
 )
 from egocentric_pipeline.run_metadata import read_json, write_json
 from egocentric_pipeline.visualization.hand_benchmark import wrist_trajectories
@@ -14,6 +14,7 @@ from egocentric_pipeline.visualization.hand_benchmark import wrist_trajectories
 
 LABELS = {
     "initial_wrist_error": "Initial wrist (mm)", "gt_camera_wrist_error": "GT-camera wrist (mm)",
+    "gt_hand_wrist_error": "GT-hand / est-camera wrist (mm)",
     "rpe_0.5s": "RPE 0.5 s (mm)", "rpe_2s": "RPE 2 s (mm)", "rpe_4s": "RPE 4 s (mm)",
     "scale_ratio": "Scale ratio", "finger_pa_mpjpe": "Finger PA-MPJPE (mm)",
     "completeness": "Complete (%)", "direct_completeness": "Direct (%)",
@@ -93,9 +94,8 @@ def evaluate_benchmark(output_root, settings):
             runs[method] = run
             if run["status"] == "completed":
                 predictions[method] = load_trajectory(directory / "prediction.npz")
-        # A missing comparison method provides no common support. The comparison
-        # set is explicit, including the interim two-method report requested here.
-        common = {name: np.ones_like(reference["hand_valid"]) for name in ("world", "local")}
+        # A missing comparison method provides no common support.
+        common = {name: np.ones_like(reference["hand_valid"]) for name in ("world", "local", "gt_hand")}
         for method in comparison_methods:
             support = metric_support(predictions[method], reference) if method in predictions else {
                 name: np.zeros_like(reference["hand_valid"]) for name in common}
@@ -106,6 +106,7 @@ def evaluate_benchmark(output_root, settings):
                      "frame_count": len(reference["timestamp_s"]), "failure": run.get("failure"),
                      "performance": run.get("performance", {}), "scores": {}}
             if method in predictions:
+                trial["camera_diagnostics"] = camera_diagnostics(predictions[method], reference, settings)
                 for support_name, mask in (("method", None), ("common", common)):
                     report, curves = evaluate_trajectory(predictions[method], reference, settings, common_support=mask)
                     trial["scores"][support_name] = report
@@ -157,10 +158,11 @@ def evaluate_benchmark(output_root, settings):
                      "support": "performance", "metric": name, **average([row["performance"].get(name)])}
                     for row in trials for name in ("end_to_end_fps", "peak_vram_gib"))
     write_csv(output_root / "per-clip.csv", per_clip, ["method", "sequence_id", "status", "support", "metric", "mean", "std", "count"])
-    lines = ["# TACO hand-trajectory benchmark", "", f"{len(settings['clips'])} clips. Values are mean ± population SD [number of clips]; incomplete counts are explicit.",
+    lines = [f"# {settings.get('dataset_name', 'TACO')} hand-trajectory benchmark", "", f"{len(settings['clips'])} clips. Values are mean ± population SD [number of clips]; incomplete counts are explicit.",
              "Geometry averages hands within each clip first. Peak VRAM is sampled whole-device use, including its recorded idle baseline.", "",
              "Method-valid support scores each method's valid hand/GT samples; common-valid support restricts scoring to samples valid for every named comparison method and GT. World metrics also require valid camera poses. Intervals never cross missing frames.",
              "Native infilled predictions count as final valid predictions. Initial alignment is unchanged between support tables; completeness always uses all GT-valid samples. Timing and memory do not depend on scoring support.", ""]
+    lines.extend(["GT-hand / estimated-camera wrist error uses GT hands and estimated cameras with its own first-second yaw/translation fit. Its validity does not depend on predicted hands; common support intersects camera validity and GT hands. No metric scale is fitted.", ""])
     for support in ("method", "common"):
         title = "Method valid support" if support == "method" else "Common valid support: " + ", ".join(comparison_methods)
         lines.extend([f"## {title}", "", "| Method | Completed | " + " | ".join(LABELS.values()) + " |",
@@ -172,7 +174,21 @@ def evaluate_benchmark(output_root, settings):
                 cells.append("— [0]" if stats["mean"] is None else f"{stats['mean']:.2f} ± {stats['std']:.2f} [{stats['count']}]")
             lines.append(f"| {method} | {values['completed_clips']}/{values['expected_clips']} | " + " | ".join(cells) + " |")
         lines.append("")
-    lines.extend(["## Component effective FPS", "", "Each component uses 150 / stage seconds. Actual processed frame counts and timing boundaries are in components.csv.",
+    lines.extend(["## Supplemental camera diagnostics", "",
+        "One-second SE(3) RPE on each method's camera-valid support, without alignment or scale fitting. Excursions are relative to the first valid camera. Full values and pair counts are in evaluation.json.", "",
+        "| Method | Clip | Translation RPE (mm) | Rotation RPE (degrees) | Pairs | Predicted excursion (m) | GT excursion (m) |",
+        "| --- | --- | --- | --- | --- | --- | --- |"])
+    for row in trials:
+        camera = row.get("camera_diagnostics")
+        if camera:
+            def cell(value):
+                return "—" if value is None else f"{value:.3f}"
+            lines.append(f"| {row['method']} | {row['sequence_id']} | " + " | ".join([
+                cell(camera["translation_rpe_1s"]["value"]), cell(camera["rotation_rpe_1s"]["value"]),
+                str(camera["translation_rpe_1s"]["samples"]),
+                cell((camera["predicted_excursion"] or {}).get("max_translation_m")),
+                cell((camera["reference_excursion"] or {}).get("max_translation_m"))]) + " |")
+    lines.extend(["", "## Component effective FPS", "", "Each component uses 150 / stage seconds. Actual processed frame counts and timing boundaries are in components.csv.",
                   "", "| Method | Component | Mean FPS | SD | Clips |", "| --- | --- | --- | --- | --- |"])
     for row in component_summary:
         mean = "—" if row["mean"] is None else f"{row['mean']:.2f}"

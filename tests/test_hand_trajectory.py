@@ -7,7 +7,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from egocentric_pipeline.evaluation.hand_trajectory import (
-    JOINT_ORDER, evaluate_trajectory, finger_pa_error, initial_yaw_translation,
+    JOINT_ORDER, camera_diagnostics, evaluate_trajectory, finger_pa_error, initial_yaw_translation,
     interval_pairs, relative_translation_error, validate_trajectory,
 )
 
@@ -40,6 +40,20 @@ def update_local(data):
     camera = data["camera_to_world"]
     data["joints_camera_m"] = np.einsum("tji,thkj->thki", camera[:, :3, :3],
                                           data["joints_world_m"] - camera[:, None, None, :3, 3])
+
+
+def test_camera_diagnostics_ignore_hand_validity_and_never_bridge_camera_gaps():
+    gt = trajectory()
+    pred = deepcopy(gt)
+    pred["hand_valid"][:] = False
+    report = camera_diagnostics(pred, gt, SETTINGS)
+    assert report["translation_rpe_1s"]["samples"] == 120
+    assert report["rotation_rpe_1s"]["value"] == pytest.approx(0, abs=1e-10)
+    pred["camera_to_world"][:, :3, 3] *= 2
+    report = camera_diagnostics(pred, gt, SETTINGS)
+    assert report["translation_rpe_1s"]["value"] == pytest.approx(20.)
+    pred["camera_valid"][50] = False
+    assert camera_diagnostics(pred, gt, SETTINGS)["translation_rpe_1s"]["samples"] == 89
 
 
 def test_identical_trajectories_and_exact_interval_counts():
@@ -88,6 +102,44 @@ def test_gt_camera_diagnostic_removes_only_camera_drift():
         assert hand["gt_camera_wrist_error"]["value"] == pytest.approx(0, abs=1e-10)
         assert hand["initial_wrist_error"]["value"] > 100
         assert hand["rpe_4s"]["value"] == pytest.approx(400)
+
+
+def test_gt_hand_error_ignores_bad_or_missing_predictions_and_uses_camera_support():
+    gt, pred = trajectory(), trajectory()
+    pred["joints_world_m"] += [2, 3, 4]
+    update_local(pred)
+    pred["hand_valid"][:] = pred["direct_valid"][:] = False
+    pred["joints_world_m"][:] = pred["joints_camera_m"][:] = np.nan
+    own, curves = evaluate_trajectory(pred, gt, SETTINGS)
+    for hand in own["hands"].values():
+        assert hand["gt_hand_wrist_error"]["value"] == pytest.approx(0, abs=1e-9)
+        assert hand["gt_hand_wrist_error"]["samples"] == 150
+        assert hand["initial_wrist_error"]["value"] is None
+    assert own["gt_hand_alignment"]["fit_samples"] == 60
+    pred["camera_valid"][75] = False
+    pred["camera_to_world"][75] = np.nan
+    _, curves = evaluate_trajectory(pred, gt, SETTINGS)
+    assert np.isnan(curves["gt_hand_error_mm"][75]).all()
+
+
+def test_gt_hand_error_measures_known_camera_drift_without_refitting_common_support():
+    gt, pred = trajectory(), trajectory()
+    # The first second is exact; only camera translation changes afterward.
+    drift = np.maximum(gt["timestamp_s"] - 1, 0) * .1
+    pred["camera_to_world"][:, 0, 3] += drift
+    pred["joints_world_m"][..., 0] += drift[:, None, None]
+    own, curves = evaluate_trajectory(pred, gt, SETTINGS)
+    np.testing.assert_allclose(curves["gt_hand_error_mm"], np.repeat((drift * 1000)[:, None], 2, axis=1), atol=1e-9)
+    mask = np.ones((150, 2), bool)
+    mask[60:] = False
+    common, _ = evaluate_trajectory(pred, gt, SETTINGS,
+        common_support={"world": mask, "local": mask, "gt_hand": mask})
+    assert common["gt_hand_alignment"] == own["gt_hand_alignment"]
+    assert common["hands"]["left"]["gt_hand_wrist_error"]["samples"] == 60
+    pred["camera_valid"][:30] = False
+    missing, _ = evaluate_trajectory(pred, gt, SETTINGS)
+    assert missing["gt_hand_alignment"] is None
+    assert missing["hands"]["left"]["gt_hand_wrist_error"]["value"] is None
 
 
 def test_rpe_matches_full_se3_composition_including_wrist_rotation():
@@ -143,7 +195,7 @@ def test_common_support_preserves_fit_and_full_gt_completeness_denominator():
     own, _ = evaluate_trajectory(pred, gt, SETTINGS)
     mask = np.ones((150, 2), bool)
     mask[80:, 0] = False
-    common, _ = evaluate_trajectory(pred, gt, SETTINGS, common_support={"world": mask, "local": mask})
+    common, _ = evaluate_trajectory(pred, gt, SETTINGS, common_support={"world": mask, "local": mask, "gt_hand": mask})
     assert own["alignment"] == common["alignment"]
     assert own["hands"]["left"]["initial_wrist_error"]["value"] > 0
     assert common["hands"]["left"]["initial_wrist_error"]["value"] == pytest.approx(0, abs=1e-10)

@@ -13,7 +13,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Plans
 
-- [HOT3D hand-trajectory benchmark](plans/hot3d-hand-trajectory-benchmark.md) — draft: five public Aria clips; HaWoR, HandFlow, InfiniHand raw/refined and EgoHSI3R, with an added GT-hand/estimated-camera wrist metric.
+- [HOT3D hand-trajectory benchmark](plans/hot3d-hand-trajectory-benchmark.md) — approved: five public Aria clips; HaWoR, HandFlow, InfiniHand raw/refined and EgoHSI3R, with an added GT-hand/estimated-camera wrist metric.
 - [TACO hand-trajectory benchmark](plans/taco-hand-trajectory-benchmark.md) — historical approved scope; user retired TACO from active evaluation on 2026-12-01 because of GT trust concerns. Preserve its evidence.
 - [iPhone trajectory comparison](plans/iphone-trajectory-comparison.md) — fulfilled: full-video shared perception, aligned camera/wrist disagreement, graphs and runtime for all three methods.
 - [iPhone contract 3.0 export](plans/iphone-contract3-export.md) — fulfilled all-region iPhone test export, collision/joint-limit-only acceptance and logged override.
@@ -39,7 +39,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Topics and evidence
 
-- [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — currently implemented TACO preparation and reusable scoring/report contracts; HOT3D adaptation awaits plan approval.
+- [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — currently implemented TACO preparation and reusable scoring/report contracts; approved HOT3D adaptation is in progress.
 - [HOT3D benchmark preflight](experiments/hot3d-benchmark-preflight.md) — public split decision, rectification needs, released new-method paths and camera-error interpretation; static review, no HOT3D runs yet.
 - [TACO benchmark results](experiments/taco-hand-trajectory-benchmark.md) — completed two-method accuracy, component speed, memory, camera-motion diagnostics and visual evidence; StableHand remains unrun.
 - [TACO benchmark preflight](experiments/taco-benchmark-preflight.md) — official sources, verified reference geometry/camera motion, release history and StableHand recreation feasibility.

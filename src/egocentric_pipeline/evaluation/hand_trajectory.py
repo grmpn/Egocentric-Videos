@@ -173,7 +173,32 @@ def metric_support(predicted, reference):
     hand = predicted["hand_valid"] & reference["hand_valid"]
     camera = predicted["camera_valid"] & reference["camera_valid"]
     return {"world": hand & camera[:, None],
-            "local": hand & reference["camera_valid"][:, None]}
+            "local": hand & reference["camera_valid"][:, None],
+            "gt_hand": reference["hand_valid"] & camera[:, None]}
+
+
+def camera_diagnostics(predicted, reference, settings):
+    """One-second camera SE(3) RPE and excursion, without alignment or scale fit."""
+    valid = predicted["camera_valid"] & reference["camera_valid"]
+    i, j = interval_pairs(reference["timestamp_s"], reference["frame_index"], valid,
+                          1., settings["timestamp_tolerance_s"])
+    p, g = predicted["camera_to_world"], reference["camera_to_world"]
+    translation = relative_translation_error(p[:, :3, 3], p[:, :3, :3],
+                                              g[:, :3, 3], g[:, :3, :3], i, j)
+    pr = p[i, :3, :3].transpose(0, 2, 1) @ p[j, :3, :3]
+    gr = g[i, :3, :3].transpose(0, 2, 1) @ g[j, :3, :3]
+    angle = (np.degrees(Rotation.from_matrix(gr.transpose(0, 2, 1) @ pr).magnitude())
+             if len(i) else np.array([]))
+    result = {"translation_rpe_1s": metric(translation * 1000, reduction="rmse"),
+              "rotation_rpe_1s": metric(angle, reduction="rmse", unit="degrees")}
+    for name, data in (("predicted", predicted), ("reference", reference)):
+        poses = data["camera_to_world"][data["camera_valid"]]
+        result[name + "_excursion"] = None if not len(poses) else {
+            "from_frame": int(data["frame_index"][data["camera_valid"]][0]),
+            "max_translation_m": float(np.linalg.norm(poses[:, :3, 3] - poses[0, :3, 3], axis=1).max()),
+            "max_rotation_deg": float(np.degrees(Rotation.from_matrix(
+                poses[0, :3, :3].T @ poses[:, :3, :3]).magnitude()).max())}
+    return result
 
 
 def evaluate_trajectory(predicted, reference, settings, *, common_support=None):
@@ -194,6 +219,13 @@ def evaluate_trajectory(predicted, reference, settings, *, common_support=None):
     pw, gw = pred["joints_world_m"][:, :, 0], gt["joints_world_m"][:, :, 0]
     alignment = initial_yaw_translation(pw, gw, times, support["world"], settings["initial_alignment_s"])
     aligned = np.full_like(pw, np.nan) if alignment is None else pw @ alignment["rotation"].T + alignment["translation"]
+    # The camera diagnostic must not inherit an alignment or validity mask from
+    # estimated hands: either would mix hand errors into the camera measurement.
+    gt_hand = np.einsum("tij,thj->thi", pred["camera_to_world"][:, :3, :3], gt["joints_camera_m"][:, :, 0])
+    gt_hand += pred["camera_to_world"][:, None, :3, 3]
+    camera_alignment = initial_yaw_translation(gt_hand, gw, times, support["gt_hand"], settings["initial_alignment_s"])
+    gt_hand_aligned = (np.full_like(gt_hand, np.nan) if camera_alignment is None else
+                       gt_hand @ camera_alignment["rotation"].T + camera_alignment["translation"])
     if common_support is not None:
         support = {key: value & common_support[key] for key, value in support.items()}
     oracle = np.einsum("tij,thj->thi", gt["camera_to_world"][:, :3, :3], pred["joints_camera_m"][:, :, 0])
@@ -202,12 +234,15 @@ def evaluate_trajectory(predicted, reference, settings, *, common_support=None):
               "predicted_wrist_aligned_m": np.where(support["world"][..., None], aligned, np.nan),
               "gt_wrist_m": np.where((gt["hand_valid"] & gt["camera_valid"][:, None])[..., None], gw, np.nan),
               "initial_error_mm": np.where(support["world"], np.linalg.norm(aligned - gw, axis=-1) * 1000, np.nan),
-              "gt_camera_error_mm": np.where(support["local"], np.linalg.norm(oracle - gw, axis=-1) * 1000, np.nan)}
+              "gt_camera_error_mm": np.where(support["local"], np.linalg.norm(oracle - gw, axis=-1) * 1000, np.nan),
+              "gt_hand_wrist_aligned_m": np.where(support["gt_hand"][..., None], gt_hand_aligned, np.nan),
+              "gt_hand_error_mm": np.where(support["gt_hand"], np.linalg.norm(gt_hand_aligned - gw, axis=-1) * 1000, np.nan)}
     hands = {}
     for h, name in enumerate(HANDS):
         valid = support["world"][:, h]
         rows = {"initial_wrist_error": metric(curves["initial_error_mm"][:, h]),
-                "gt_camera_wrist_error": metric(curves["gt_camera_error_mm"][:, h])}
+                "gt_camera_wrist_error": metric(curves["gt_camera_error_mm"][:, h]),
+                "gt_hand_wrist_error": metric(curves["gt_hand_error_mm"][:, h])}
         for interval in settings["rpe_intervals_s"]:
             i, j = interval_pairs(times, frames, valid, interval, settings["timestamp_tolerance_s"])
             errors = relative_translation_error(pw[:, h], pred["wrist_rotation_world"][:, h],
@@ -236,5 +271,8 @@ def evaluate_trajectory(predicted, reference, settings, *, common_support=None):
         rows["camera_completeness"] = metric(pred["camera_valid"][gt["camera_valid"]] * 100., unit="percent")
         hands[name] = rows
     alignment_report = None if alignment is None else {key: value.tolist() if isinstance(value, np.ndarray) else value for key, value in alignment.items()}
+    camera_alignment_report = None if camera_alignment is None else {
+        key: value.tolist() if isinstance(value, np.ndarray) else value for key, value in camera_alignment.items()}
     return {"hands": hands, "alignment": alignment_report,
+            "gt_hand_alignment": camera_alignment_report,
             "support": "common" if common_support is not None else "method"}, curves

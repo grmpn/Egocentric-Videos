@@ -1,8 +1,9 @@
 # HOT3D hand-trajectory benchmark
 
-Draft · revision 1 · 2026-12-01 · implementation approval pending.
-The user requested this replacement and accepted publicly annotated clips;
-see event `20261201-hot3d-planning-001` in the [December log](../logs/2026-12.jsonl).
+Approved · revision 1 · 2026-12-01.
+Approval: user message “The plan is approved”; event
+`20261201-hot3d-implementation-001` in the [December log](../logs/2026-12.jsonl).
+The user also explicitly accepted publicly annotated clips.
 
 ## Objective and deliverable
 
@@ -48,6 +49,9 @@ informs Milestone 3 reconstruction without completing simulation acceptance.
   component FPS/counts, sampled peak VRAM with idle baseline, equal-hand/equal-clip
   means, dispersion, aggregate throughput, worst peak and explicit failures.
   Report method/common-valid support with metric-specific masks; never bridge gaps.
+  User clarification on 2026-12-01: finish all method setup first, then start even
+  if the existing simulation is still using the GPU; record contention and label
+  those runtime measurements as taken on a GPU that was not fully idle.
 
 ## Acceptance
 

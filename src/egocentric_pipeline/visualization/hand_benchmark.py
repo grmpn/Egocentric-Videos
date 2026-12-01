@@ -50,7 +50,7 @@ def reference_overlays(clips, output_root, *, prediction_method=None):
                 ax.axis("off")
         finally:
             capture.release()
-    title = "TACO reference projection · left cyan / right magenta · released fitted MANO poses"
+    title = "Reference projection · left cyan / right magenta · released fitted MANO poses"
     if prediction_method:
         title += f"\n{prediction_method} prediction · left yellow / right orange · dashed"
     fig.suptitle(title)
