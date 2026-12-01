@@ -1,0 +1,61 @@
+# HOT3D hand-trajectory benchmark
+
+Draft · revision 1 · 2026-12-01 · implementation approval pending.
+The user requested this replacement and accepted publicly annotated clips;
+see event `20261201-hot3d-planning-001` in the [December log](../logs/2026-12.jsonl).
+
+## Objective and deliverable
+
+Replace active TACO evaluation with five HOT3D clips and five method configurations
+(25 trials). Deliver individual/average accuracy, coverage, speed and memory tables,
+per-hand/per-clip CSV/JSON, wrist plots for one preselected clip, and synchronized
+GT/method MANO videos for two clips. Preserve historical TACO evidence; this work
+informs Milestone 3 reconstruction without completing simulation acceptance.
+
+## Scope and boundaries
+
+- Freeze five 150-consecutive-frame Aria RGB clips from distinct recordings in
+  publicly annotated `train_aria`, varying interactions before inference. Record
+  split and known/unknown training overlap: this is a diagnostic benchmark, not
+  held-out generalization evidence. Inspect GT/RGB agreement before freezing;
+  retain low-motion cases and subsequent method failures.
+- Use identical RGB frames and one calibration-based fisheye-to-pinhole preparation
+  for every method, reusing the official toolkit. Preserve original inputs,
+  timestamps, camera transforms, metre units, hand identity and validity. Verify
+  MANO wrist/joint conventions and GT gravity; report camera-motion excursion.
+  GT hand crops, masks, shapes, depth, poses and scale cannot condition inference.
+- Run unchanged HaWoR including native infilling; bimanual moving-camera HandFlow;
+  InfiniHand v1 raw (`--no-ba --no-postprocess`); the same InfiniHand checkpoint
+  with default hand postprocessing and camera BA; and released EgoHSI3R with
+  detector-based inputs. Pin code, weights and settings. StableHand is outside this
+  requested roster. No retraining, sweeps or substitute models; faithful adapters,
+  instrumentation and required dependencies are included.
+- Apply RGB-estimated gravity consistently, preserving native predictions. Retain
+  [existing metric definitions](taco-hand-trajectory-benchmark.md#scope-and-boundaries):
+  initial-aligned wrist error, GT-camera wrist error, wrist SE(3) translation RPE
+  at 0.5/2/4 seconds, one-second displacement scale ratio (10 mm GT threshold),
+  final/direct/infilled/camera coverage and finger PA-MPJPE. Retain the supplemental
+  one-second camera translation/rotation RPE and camera-motion diagnostics.
+- Add **GT-hand / estimated-camera wrist error**: transform GT camera-relative
+  wrists with estimated cameras; after RGB gravity alignment, fit one shared
+  yaw/translation to both resulting wrists over the first second, then report
+  mean Euclidean error in millimetres. Fit independently of predicted hands;
+  no scale or later refitting. Require valid GT hands/cameras and estimated cameras,
+  not estimated hands; unobservable alignment is unavailable.
+- Run sequentially on the RTX 4090. Measure uncached RGB-to-export time including
+  loading, rectification/preprocessing, gravity, both hands and optional refinement;
+  exclude downloads, GT preparation, scoring and rendering. Retain end-to-end and
+  component FPS/counts, sampled peak VRAM with idle baseline, equal-hand/equal-clip
+  means, dispersion, aggregate throughput, worst peak and explicit failures.
+  Report method/common-valid support with metric-specific masks; never bridge gaps.
+
+## Acceptance
+
+Account for all 25 trials; unresolved setup remains unfinished. Test synchronization,
+rectification/transforms, units, handedness, metrics, validity and timing. Verify
+that perfect cameras yield zero added-metric error despite arbitrary predicted
+hands. Inspect GT and prediction overlays, equal-axis wrist plots, and decoded
+150-frame comparison videos. Save settings, predictions, logs, reports and visuals
+under `outputs/hot3d-benchmark/`. Document short-clip, GT-fitting and training-overlap
+limitations, update wiki/status/logs, and commit verified work. [Preflight](../experiments/hot3d-benchmark-preflight.md)
+records source evidence and remaining execution checks.
