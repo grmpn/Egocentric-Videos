@@ -19,6 +19,8 @@ accelerate==1.15.0
 smplx==0.1.28
 chumpy @ git+https://github.com/mattloper/chumpy@580566eafc9ac68b2614b64d6f7aaa84eebb70da
 ultralytics==8.1.34
+lapx==0.10.0
+dill==0.4.1
 thop==0.1.1.post2209072238
 trimesh==4.12.2
 pyrender==0.1.45

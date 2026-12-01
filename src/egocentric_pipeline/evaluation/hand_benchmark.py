@@ -179,6 +179,7 @@ def evaluate_benchmark(output_root, settings):
     shared = [row for row in trials if (row.get("gpu_context") or {}).get("shared_at_start")]
     if shared:
         lines.extend([f"**Shared GPU timing:** {len(shared)} trials started with another compute process on the RTX 4090. The GPU was not fully idle; runtime/FPS can reflect contention and peak memory includes other applications. Per-trial run.json records the process snapshot and device baseline.", ""])
+        lines.extend(["GPU process snapshots are taken at trial start; later arrivals may also affect trials whose start snapshot was empty.", ""])
     for support in ("method", "common"):
         title = "Method valid support" if support == "method" else "Common valid support: " + ", ".join(comparison_methods)
         lines.extend([f"## {title}", "", "| Method | Completed | " + " | ".join(LABELS.values()) + " |",

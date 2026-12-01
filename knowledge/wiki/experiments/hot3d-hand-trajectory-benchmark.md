@@ -85,11 +85,27 @@ loads completely; OmegaConf is required to deserialize its training metadata.
 Its documented optional RoPE extension is compiled and GPU-verified. InfiniHand's
 DROID/LieTorch kernels and BA runtime also pass GPU initialization; the matching
 PyG `torch-scatter` wheel is an additional required BA dependency. Model sources
-remain unchanged. HaWoR trials started at 19:06 UTC after all setup completed.
+remain unchanged. HaWoR trials started at 19:06 UTC after the preflight checks passed.
+Before EgoHSI3R's first trial, a lazy ByteTrack import exposed missing `lapx` that
+the earlier CLI checks did not cover. The existing HaWoR version, `lapx==0.10.0`,
+was installed and pinned; native matching, two-frame tracking and dependency
+checks pass. This corrects the earlier assumption that setup covered every lazy
+runtime dependency; no EgoHSI3R trial had started.
+Its first trial then failed while loading the shared detector checkpoint because
+`dill` was absent. The attempt is preserved under
+`setup-attempts/missing-dill-egohsi3r-clip-002772`. The existing HaWoR version,
+`dill==0.4.1`, is now pinned; the complete detector checkpoint loads on CPU and
+dependency checks pass. The retry starts from RGB again.
 
-The user authorized starting after all setup completes even if the other account's
-IsaacLab simulation remains on the GPU. Such timings will be labeled as shared-GPU
-measurements; the competing process and memory baseline will be recorded.
+The user authorized proceeding after setup even if another simulation remains
+on the GPU. Competing IsaacLab and point-to-pose processes appeared during late
+refined InfiniHand trials and remain present at EgoHSI3R startup. The last refined
+trial explicitly records a shared GPU. Start snapshots can miss later arrivals:
+process creation times overlap the preceding refined trial, but exact GPU-use
+start times are unknown. Treat refined/EgoHSI3R timing comparisons accordingly;
+device memory includes these applications. Snapshots are in
+`setup-20261201/shared-gpu-during-egohsi3r-start.json` and
+`setup-20261201/gpu-contention-process-starts.json`.
 
 Local, ignored evidence (not available in a fresh clone):
 
@@ -101,7 +117,8 @@ Local, ignored evidence (not available in a fresh clone):
   preserved initial failure; fixed by respecting per-frame source calibration.
 
 HaWoR completed all five revised trials at 19:40 UTC; HandFlow at 19:55 UTC;
-InfiniHand raw at 20:11 UTC. These equal-hand/equal-clip means use method-valid support; all-method
+InfiniHand raw at 20:11 UTC; refined InfiniHand at 20:28 UTC.
+These equal-hand/equal-clip means use method-valid support; all-method
 common support remains unavailable until the other methods finish.
 
 | Method | Initial wrist (mm) | GT-camera wrist (mm) | GT-hand / estimated-camera wrist (mm) | Final coverage (%) | End-to-end FPS | Worst device VRAM (GiB) |
@@ -109,10 +126,13 @@ common support remains unavailable until the other methods finish.
 | HaWoR | 54.16 | 27.09 | 25.92 | 99.80 | 0.648 | 15.17 |
 | HandFlow | 72.31 | 43.59 | 45.50 | 100.00 | 0.853 | 15.20 |
 | InfiniHand raw | 87.19 | 71.60 | 67.55 | 100.00 | 0.791 | 23.37 |
+| InfiniHand BA + post | 90.72 | 59.24 | 58.48 | 100.00 | 0.734* | 23.47* |
+
+*Includes shared-GPU measurements; see the timing limitation above.
 
 The local `comparison.md` and CSV/JSON outputs include every retained criterion,
 dispersion, per-hand/per-clip values and components. No competing compute process
-was reported at any of these fifteen trial starts. All 15 HandFlow overlay panels
+was reported at any of the first fifteen trial starts. All 15 HandFlow overlay panels
 were inspected, including a large native left-hand error at the beginning of the
 fruit-bowl clip. The first clip's mirrored-left and right meshes agree with all
 scored joints within 1.2e-7 m (`setup-20261201/r2-handflow-first-geometry.log`).
@@ -124,6 +144,11 @@ coordinates within 1e-6 m after hand-order conversion. The released timing label
 hand/camera-head pipeline. Its GPU stage sums overlap; they must not be added or
 interpreted as independently executed stages. Full uncached end-to-end timing
 also includes loading, preparation, geometry, gravity and export.
+All 15 refined InfiniHand panels were also inspected. Native receipts confirm
+default hand postprocessing and BA. The first trial refines all 300 hand frames
+and 16 camera keyframes; geometry checks verify the final refined meshes and
+camera poses are exported. Refinement lowers the mean GT-camera and GT-hand
+diagnostics but increases initial-aligned wrist error in this five-clip sample.
 
 All 15 HaWoR overlay panels were inspected. Clip-003263 has a 36.14-degree
 disagreement between predicted and GT up vectors expressed in their respective
@@ -134,5 +159,5 @@ The diagnostic is saved in `hawor-gravity-review.json`; GT is used only for this
 post-run check. The first four clips' reconstructed mesh joints match scored
 exports exactly in `setup-20261201/r2-hawor-geometry.log`.
 
-Next: finish refined InfiniHand and EgoHSI3R, then validate
+Next: finish EgoHSI3R, then validate
 all scores, prediction overlays and the two synchronized comparison videos.
