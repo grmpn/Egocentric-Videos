@@ -50,6 +50,8 @@ GT hands and both cameras, independently of predicted hands; a degenerate fit is
 unavailable. Common support intersects the appropriate validity mask for each metric.
 One-second camera translation/rotation SE(3) RPE and camera excursions are also
 reported. Existing hand metrics and aggregation are retained.
+The added wrist diagnostic includes RGB-gravity error as well as camera-trajectory
+error; the supplemental camera RPE does not use gravity alignment.
 
 Revision 2 accepts full roll for RGB gravity (`max_roll_degrees=180`) while
 retaining finite estimates, negative pitch, the existing world-up MAD filters
@@ -98,5 +100,21 @@ Local, ignored evidence (not available in a fresh clone):
 - `outputs/hot3d-benchmark/preparation-attempts/constant-source-calibration/`:
   preserved initial failure; fixed by respecting per-frame source calibration.
 
-Next: execute all 25 trials, then
-validate scores, prediction overlays and the two synchronized comparison videos.
+HaWoR completed all five revised trials at 19:40 UTC: equal-clip mean initial
+wrist error 54.16 mm, GT-camera error 27.09 mm, GT-hand/estimated-camera error
+25.92 mm, final coverage 99.80%, and mean end-to-end speed 0.648 FPS. These are
+method-valid results; all-method common support remains unavailable until the
+other methods finish. Worst sampled device memory is 15.17 GiB. No competing
+compute process was reported at any of the five trial starts.
+
+All 15 HaWoR overlay panels were inspected. Clip-003263 has a 36.14-degree
+disagreement between predicted and GT up vectors expressed in their respective
+first camera frames, with six accepted MAD inliers. Its GT-hand/estimated-camera
+wrist error is 104.35 mm, versus 5.14–8.70 mm on the other clips. This is a retained
+gravity failure, not a reason to remove the clip or tune the approved protocol.
+The diagnostic is saved in `hawor-gravity-review.json`; GT is used only for this
+post-run check. The first four clips' reconstructed mesh joints match scored
+exports exactly in `setup-20261201/r2-hawor-geometry.log`.
+
+Next: finish HandFlow, both InfiniHand configurations and EgoHSI3R, then validate
+all scores, prediction overlays and the two synchronized comparison videos.

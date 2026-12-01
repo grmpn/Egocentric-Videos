@@ -175,7 +175,7 @@ def evaluate_benchmark(output_root, settings):
              "Native infilled predictions count as final valid predictions. Initial alignment is unchanged between support tables; completeness always uses all GT-valid samples. Timing and memory do not depend on scoring support.", ""]
     if settings.get("dataset") == "hot3d":
         lines[2:2] = ["**Public-training diagnostic:** these five clips are from train_aria. Selected-clip overlap with model training is unverified; InfiniHand explicitly documents HOT3D training. These results do not establish held-out generalization.", ""]
-    lines.extend(["GT-hand / estimated-camera wrist error uses GT hands and estimated cameras with its own first-second yaw/translation fit. Its validity does not depend on predicted hands; common support intersects camera validity and GT hands. No metric scale is fitted.", ""])
+    lines.extend(["GT-hand / estimated-camera wrist error uses GT hands and estimated cameras with its own first-second yaw/translation fit. It includes error from RGB-estimated gravity as well as the camera trajectory. Its validity does not depend on predicted hands; common support intersects camera validity and GT hands. No metric scale is fitted.", ""])
     shared = [row for row in trials if (row.get("gpu_context") or {}).get("shared_at_start")]
     if shared:
         lines.extend([f"**Shared GPU timing:** {len(shared)} trials started with another compute process on the RTX 4090. The GPU was not fully idle; runtime/FPS can reflect contention and peak memory includes other applications. Per-trial run.json records the process snapshot and device baseline.", ""])
