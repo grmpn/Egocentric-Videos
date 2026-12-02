@@ -210,3 +210,31 @@ That interrupted attempt is under `setup-attempts/user-paused-egohsi3r-clip-0031
 its final directory is free for a fresh-RGB retry. After the user resumes with GPU
 availability, run the remaining four EgoHSI3R clips, refresh common-support scores,
 and produce the second planned video. No automatic restart is scheduled.
+
+## Interactive MANO trajectory viewer
+
+User-requested addition, 2026-12-02. Launch from the repository root:
+
+```bash
+PYTHONPATH=src .venv-pipeline/bin/python scripts/view_hand_trajectories.py outputs/hot3d-benchmark/hot3d-five-20261201 --port 8086 --open-browser
+```
+
+The local Viser viewer offers five episodes, independent GT/method visibility,
+left/right controls, wrist paths, mesh opacity, frame scrubbing and playback.
+Meshes use the existing validated reconstruction; each method's own estimated
+camera transforms camera-space MANO into its world, then the benchmark's RGB
+gravity and first-second shared yaw/translation place it alongside GT. Scale is
+unchanged. Missing hands/cameras are hidden, paths never bridge invalid samples,
+and direct/infilled state is shown. Left paths are thicker than right paths.
+Unavailable trials are disabled, including EgoHSI3R on four episodes. No inference
+is started. Controls are shared between browser clients; episodes load on demand
+and are cached in memory. Requires the existing local MANO assets and environments.
+
+A targeted real-browser smoke check passed method toggling, playback, switching
+from `clip-002772` to `clip-003108`, disabled missing EgoHSI3R, and returning to the
+cached first episode. Both screenshots were inspected. No extensive test suite
+was run, per user instruction; the other three episodes were not exercised.
+Local evidence: `outputs/hot3d-benchmark/viewer-review/` contains `server.log`,
+`smoke.log`, `first-episode.png` and `second-episode.png`. Initial sandbox launch
+could not bind; launching on host loopback succeeded. An initial browser-check
+environment lacked `pyee`; the existing complete Playwright environment succeeded.

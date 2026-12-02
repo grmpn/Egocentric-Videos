@@ -70,3 +70,9 @@ Execution pause, 2026-12-01: after the first successful EgoHSI3R trial, the user
 requested stopping further trials until GPU availability improves and delivering
 one all-method MANO video plus that trial's results now. Four EgoHSI3R trials and
 the second planned video remain deferred; this does not mark full acceptance complete.
+
+User-requested visualization addition, 2026-12-02: build and launch an interactive
+3D MANO viewer for saved GT and method trajectories, with episode selection and
+independent method toggles. Reuse benchmark alignment, units, timestamps and
+validity; do not resume paused inference. Acceptance is a representative viewer
+smoke check and launch, without extensive testing, as explicitly requested.
