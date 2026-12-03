@@ -1,9 +1,32 @@
 # Gravity benchmark
 
 Experiment 1 implements the [approved model-comparison plan](../plans/gravity-benchmark-experiment-1.md).
-HaWoR remains the hand reconstruction model. Production gravity alignment and
-Experiments 2/3 are unchanged. The five public HOT3D clips are preliminary
-engineering evidence, not a generalization test.
+HaWoR remains the hand reconstruction model. Production gravity alignment is
+unchanged. The five public HOT3D clips are preliminary engineering evidence,
+not a generalization test.
+
+## Experiments 3/4 planning — 2026-12-03
+
+The user selected EDINA, deferred Experiment 2 and G3T, and requested twenty-clip
+frame-selection, aggregation, frame-count and conditional adaptive-stopping
+experiments. The [revision 1 plan](../plans/gravity-benchmark-experiments-3-4.md)
+was explicitly approved by the user on 2026-12-03.
+No new clips have been selected or inferred and no sampling results are claimed.
+
+Read-only preflight verified all **750 original EDINA predictions**: complete
+ordered frame IDs, valid finite camera vectors, finite Laplacian sharpness and
+inference/preprocessing timings, and exact prepared-source/GT timestamp
+correspondence. Local metadata provides **1,516** eligible 150-frame public
+`train_aria` clips from **124 recordings and nine participants**. Five recordings
+and participants are already represented; four participants and 119 recordings
+remain unseen. Twenty distinct recordings are feasible, but twenty distinct
+participants are not. Only the original five archives are downloaded.
+
+Evidence: `/tmp/gravity-experiments-3-4-preflight-20261203.log` (local, ephemeral),
+existing Experiment 1 prediction records, and `data/source/hot3d/clip_{definitions,splits}.json`.
+This checks reuse readiness, not new experimental accuracy. Existing sharpness
+values can be reused; separate scoring overhead was not timed in Experiment 1
+and must be measured for Experiment 3.
 
 ## Experiment 1 outcome — 2026-12-03
 
@@ -12,8 +35,8 @@ valid predictions**, with no failed full inference calls. G3T is **blocked**:
 its 12-frame smoke attempt exhausted shared GPU memory.
 The user explicitly requested leaving the other workloads running and reporting
 G3T blocked. No 50/150-frame G3T trial or idle-GPU capacity claim follows from this
-failure. Experiment 1 is complete under this user amendment; model selection
-awaits user review before any subsequent experiment or production change.
+failure. Experiment 1 is complete under this user amendment. The subsequent
+EDINA selection and Experiments 3/4 planning state are recorded above.
 
 Local, ignored evidence lives in
 [`outputs/gravity-benchmark/experiment-1-model-comparison/`](../../../outputs/gravity-benchmark/experiment-1-model-comparison/).
@@ -21,9 +44,10 @@ It is unavailable in a fresh clone. Model assets are also local, under
 `data/models/{geocalib,perspective-fields,g3t}/`; prepared videos and GT remain in
 `outputs/hot3d-benchmark/hot3d-five-20261201/`.
 
-Recommend **Perspective Fields EDINA** as the next accuracy and efficiency
-baseline, retaining GeoCalib with focal prior for the uncertainty comparison:
-the released EDINA regression checkpoint has no gravity uncertainty output.
+Experiment 1 recommended **Perspective Fields EDINA** as the next accuracy and
+efficiency baseline and retained GeoCalib with focal prior for a possible
+uncertainty comparison. The user has since selected EDINA and deferred that
+comparison; the released EDINA regression checkpoint has no gravity uncertainty output.
 The [comparison report](../../../outputs/gravity-benchmark/experiment-1-model-comparison/comparison.md)
 contains separate 12/50/150-frame tables, coverage, robust decisions, cold/warm
 measurements, 23 figures across all twelve requested categories, and conclusions.
