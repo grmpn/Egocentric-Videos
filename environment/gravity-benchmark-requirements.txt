@@ -1,0 +1,10 @@
+# Experiment 1 only; production gravity requirements remain unchanged.
+# GeoCalib and G3T reuse environment/pipeline-requirements.txt / .venv-pipeline.
+# G3T's released feed-forward path uses native Torch SDPA; no training/SLAM extras.
+# Perspective Fields reuses environment/handflow-requirements.txt / .venv-handflow.
+# Missing inference imports: panorama utility and scikit-learn normalization.
+# Install without dependency resolution to preserve the existing Torch runtime:
+# uv pip install --python .venv-handflow/bin/python --no-deps -r environment/gravity-benchmark-requirements.txt
+pyequilib==0.3.0
+scikit-learn==1.7.2
+threadpoolctl==3.8.0

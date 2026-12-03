@@ -1,0 +1,55 @@
+{
+  "experiment": "experiment-1-model-comparison",
+  "reference_root": "outputs/hot3d-benchmark/hot3d-five-20261201",
+  "dataset_config": "configs/experiments/hot3d_benchmark.json",
+  "output_root": "outputs/gravity-benchmark/experiment-1-model-comparison",
+  "frame_count": 150,
+  "subset_counts": [12, 50, 150],
+  "subset_rule": "numpy.rint(numpy.linspace(0,149,count)).astype(int); ascending; endpoints included",
+  "seed": 42,
+  "torch_threads": 4,
+  "resource_interval_s": 0.2,
+  "allow_shared_gpu": true,
+  "shared_gpu_authorization": "2026-12-03 user permitted concurrent lightweight IsaacLab",
+  "g3t_inference_resolution": 518,
+  "g3t_precision": "bfloat16 autocast; official heads float32",
+  "models": {
+    "geocalib_focal": {
+      "label": "GeoCalib + focal", "color": "#0072B2", "backend": "geocalib", "focal_prior": true,
+      "python": ".venv-pipeline/bin/python",
+      "revision": "747054d743ca64bf4b0055c26ab709fa6d234996",
+      "checkpoint": "data/models/geocalib/geocalib-pinhole-v1.0.tar",
+      "sha256": "86d6aeacd8bbd974c59ce39f61854e00d36911c732ad89be471476fd708722ac"
+    },
+    "geocalib_free": {
+      "label": "GeoCalib no prior", "color": "#56B4E9", "backend": "geocalib", "focal_prior": false,
+      "python": ".venv-pipeline/bin/python",
+      "revision": "747054d743ca64bf4b0055c26ab709fa6d234996",
+      "checkpoint": "data/models/geocalib/geocalib-pinhole-v1.0.tar",
+      "sha256": "86d6aeacd8bbd974c59ce39f61854e00d36911c732ad89be471476fd708722ac"
+    },
+    "perspective_gsv": {
+      "label": "Perspective Fields", "color": "#E69F00", "backend": "perspective",
+      "version": "PersNet_Paramnet-GSV-centered", "python": ".venv-handflow/bin/python",
+      "source": "external/PerspectiveFields", "revision": "d54be737d6eacfb9d39a2b7079a494924b45bb6c",
+      "checkpoint_revision": "7bd81cc708454976b917699ba206d9a39c713b38",
+      "checkpoint": "data/models/perspective-fields/checkpoints/paramnet_gsv_rpf.pth",
+      "sha256": "3965db8523f573f8037b43696cd08d1e63a498218e28a4ee7ebd50b373bbd56d"
+    },
+    "perspective_edina": {
+      "label": "Perspective Fields EDINA", "color": "#D55E00", "backend": "perspective",
+      "version": "Paramnet-360Cities-edina-centered", "python": ".venv-handflow/bin/python",
+      "source": "external/PerspectiveFields", "revision": "d54be737d6eacfb9d39a2b7079a494924b45bb6c",
+      "checkpoint_revision": "7bd81cc708454976b917699ba206d9a39c713b38",
+      "checkpoint": "data/models/perspective-fields/checkpoints/paramnet_360cities_edina_rpf.pth",
+      "sha256": "58fe0285fe5d4592aec77e9ef57ac94273deb79bcb99f27d08bae68a2d1efc4a"
+    },
+    "g3t": {
+      "label": "G3T", "color": "#009E73", "backend": "g3t", "python": ".venv-pipeline/bin/python",
+      "source": "external/g3t", "revision": "193ce19574b73f0778a475ee54aadeb848e86b88",
+      "checkpoint_revision": "c55e91a04f1cbbad67359072536351201fd19e8b",
+      "checkpoint": "data/models/g3t/model.safetensors",
+      "sha256": "d460957bb1c8a8c228d83ab10bad8a6dbcf80b03f29d7fbebf9c0f2c1c25f702"
+    }
+  }
+}

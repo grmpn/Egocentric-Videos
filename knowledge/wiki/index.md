@@ -13,6 +13,8 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Plans
 
+- [Gravity benchmark Experiment 1](plans/gravity-benchmark-experiment-1.md) — approved five-model gravity comparison using frozen HOT3D GT; HaWoR retained, production changes and Experiments 2/3 deferred.
+
 - [HOT3D hand-trajectory benchmark](plans/hot3d-hand-trajectory-benchmark.md) — approved: five public Aria clips; HaWoR, HandFlow, InfiniHand raw/refined and EgoHSI3R, with an added GT-hand/estimated-camera wrist metric.
 - [TACO hand-trajectory benchmark](plans/taco-hand-trajectory-benchmark.md) — historical approved scope; user retired TACO from active evaluation on 2026-12-01 because of GT trust concerns. Preserve its evidence.
 - [iPhone trajectory comparison](plans/iphone-trajectory-comparison.md) — fulfilled: full-video shared perception, aligned camera/wrist disagreement, graphs and runtime for all three methods.
@@ -38,6 +40,8 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 - [Milestone 1: HaWoR baseline](plans/milestone-1-hawor-baseline.md) — preserved approval record for a completed milestone; historical paths and resolved questions remain unchanged. New plans use the short specification above.
 
 ## Topics and evidence
+
+- [Gravity benchmark](experiments/gravity-benchmark.md) — Experiment 1 protocol, official model interfaces, GT geometry and local evidence; lightweight runs in progress, G3T blocked by shared VRAM at the user's direction.
 
 - [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — active HOT3D preparation, method adapters and scoring/report contracts; historical TACO workflow preserved.
 - [HOT3D benchmark preflight](experiments/hot3d-benchmark-preflight.md) — public split decision, rectification needs, released new-method paths and camera-error interpretation; static review, no HOT3D runs yet.

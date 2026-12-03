@@ -12,6 +12,8 @@
 /external/hand_tracking_toolkit/
 /external/InfiniHand/
 /external/EgoHSI3R/
+/external/PerspectiveFields/
+/external/g3t/
 /.venv-infinihand/
 /.venv-egohsi3r/
 /.venv-amb3r/
