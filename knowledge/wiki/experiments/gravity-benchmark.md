@@ -168,6 +168,22 @@ and timestamps match; independent angle calculations agree within 1.16e-12° and
 native uncertainty matches covariance within 1.09e-8 radians. Model failure
 causes and uncertainty calibration remain unverified.
 
+The user subsequently requested [gravity overlays and camera pitch distributions](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/logs/geocalib-failure-check/visual-review/comparison.md).
+This cached-result follow-up adds three matched EDINA/GeoCalib overlay videos,
+three previews at frames 0/75/149 and one three-panel pitch histogram; the original
+five experiment figures remain intact. White overlay arrows indicate HOT3D UP,
+orange/blue indicate EDINA/GeoCalib; dashed lines show visible horizons.
+Pitch is positive when the optical axis points upward, negative downward.
+Median EDINA pitch is **+66.67°/+49.81°/+58.89°**, versus GT
+**−12.02°/−29.92°/−20.33°** and GeoCalib **−12.40°/−29.87°/−20.90°**,
+in table order. EDINA predicts positive pitch on 83.3%/94.7%/83.3% of frames;
+GT and GeoCalib are negative throughout. Some individual EDINA frames are accurate.
+These observations identify the pitch discrepancy without establishing its cause.
+All 900 cached model predictions/timestamps, native/vector-derived pitch,
+projected arrows and three complete 150-frame videos passed checks. All four PNGs
+and nine matched preview frame pairs were inspected; [review evidence](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/logs/geocalib-failure-check/visual-review/review.json).
+No new inference or production change was made.
+
 ## Experiment 1 outcome — 2026-12-03
 
 Four lightweight configurations completed all 750 frames each: **3,000/3,000
