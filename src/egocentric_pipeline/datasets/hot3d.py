@@ -238,3 +238,31 @@ def prepare_reference(settings, clip, output_root, model_directory):
         "training_overlap": "Public training split; selected-clip overlap with released models is not established."}
     write_json(reference / "input.json", info)
     return info
+
+
+def prepare_camera_reference(settings, clip, output_root):
+    """Prepare RGB and GT cameras only for gravity evaluation; no hand decoding.
+
+    Rotations map rectified OpenCV camera axes to HOT3D's Z-up world. Frame
+    indices and seconds/nanoseconds retain the same prepared RGB correspondence.
+    """
+    from hand_tracking_toolkit.camera import from_json
+
+    output_root = Path(output_root)
+    prepared = prepare_rgb(settings, clip, output_root / "inputs" / clip["sequence_id"])
+    target = rectified_camera(settings)
+    cameras = []
+    with tarfile.open(source_path(settings, clip)) as archive:
+        for index in range(settings["frame_count"]):
+            camera = from_json(read_record(archive, f"{index:06d}.cameras.json")[STREAM])
+            cameras.append(camera.T_world_from_eye @ target.T_world_from_eye)
+    with np.load(prepared.metadata_path.parent / "source_mapping.npz") as mapping:
+        data = {key: mapping[key] for key in ("frame_index", "timestamp_s", "timestamp_ns")}
+    cameras = np.asarray(cameras)
+    if not np.isfinite(cameras).all():
+        raise ValueError("Nonfinite HOT3D camera reference; preserve the failed clip")
+    destination = output_root / "reference" / clip["sequence_id"]
+    destination.mkdir(parents=True, exist_ok=False)
+    np.savez_compressed(destination / "reference.npz", **data, camera_to_world=cameras,
+                        camera_valid=np.ones(len(cameras), bool))
+    return destination

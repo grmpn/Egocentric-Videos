@@ -1,0 +1,315 @@
+{
+  "dataset_revision": "30fe9674782f32e1e5edba98476b6ff4300132c5",
+  "source_root": "data/source/hot3d",
+  "frame_count": 150,
+  "fps": 30.0,
+  "rectification": {
+    "size_wh": [
+      1024,
+      1024
+    ],
+    "horizontal_fov_deg": 110,
+    "rotation": "90 degrees clockwise from native Aria RGB"
+  },
+  "toolkit_revision": "1aed9608616f62b6468c9c1a1042d60e9c210c70",
+  "hot3d_source_revision": "2aaf8d1c265feba21f2d05610188983481b13b23",
+  "clips": [
+    {
+      "sequence_id": "clip-002772",
+      "source_sequence_id": "P0011_dbf1ebb7",
+      "split": "train_aria",
+      "clip_id": 2772,
+      "frame_count": 150,
+      "interaction": "Tabletop container manipulation",
+      "role": "development",
+      "participant": "P0011"
+    },
+    {
+      "sequence_id": "clip-003108",
+      "source_sequence_id": "P0014_6db96fd0",
+      "split": "train_aria",
+      "clip_id": 3108,
+      "frame_count": 150,
+      "interaction": "Moving a spatula over toy fruit",
+      "role": "development",
+      "participant": "P0014"
+    },
+    {
+      "sequence_id": "clip-003263",
+      "source_sequence_id": "P0015_4e5d1c14",
+      "split": "train_aria",
+      "clip_id": 3263,
+      "frame_count": 150,
+      "interaction": "Lifting and handling a keyboard",
+      "role": "development",
+      "participant": "P0015"
+    },
+    {
+      "sequence_id": "clip-002899",
+      "source_sequence_id": "P0012_915e71c6",
+      "split": "train_aria",
+      "clip_id": 2899,
+      "frame_count": 150,
+      "interaction": "Handling eyeglasses and reaching for a keyboard",
+      "role": "development",
+      "participant": "P0012"
+    },
+    {
+      "sequence_id": "clip-002416",
+      "source_sequence_id": "P0009_e71e2f24",
+      "split": "train_aria",
+      "clip_id": 2416,
+      "frame_count": 150,
+      "interaction": "Picking items from a fruit bowl",
+      "role": "development",
+      "participant": "P0009"
+    },
+    {
+      "sequence_id": "clip-001917",
+      "source_sequence_id": "P0001_a68492d5",
+      "split": "train_aria",
+      "clip_id": 1917,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0001"
+    },
+    {
+      "sequence_id": "clip-001981",
+      "source_sequence_id": "P0002_016222d1",
+      "split": "train_aria",
+      "clip_id": 1981,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0002"
+    },
+    {
+      "sequence_id": "clip-002143",
+      "source_sequence_id": "P0003_e3a74169",
+      "split": "train_aria",
+      "clip_id": 2143,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0003"
+    },
+    {
+      "sequence_id": "clip-002472",
+      "source_sequence_id": "P0010_160e551c",
+      "split": "train_aria",
+      "clip_id": 2472,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0010"
+    },
+    {
+      "sequence_id": "clip-003275",
+      "source_sequence_id": "P0015_60573a3b",
+      "split": "train_aria",
+      "clip_id": 3275,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0015"
+    },
+    {
+      "sequence_id": "clip-003163",
+      "source_sequence_id": "P0014_84ea2dcc",
+      "split": "train_aria",
+      "clip_id": 3163,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0014"
+    },
+    {
+      "sequence_id": "clip-002793",
+      "source_sequence_id": "P0011_ff7cfc3a",
+      "split": "train_aria",
+      "clip_id": 2793,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0011"
+    },
+    {
+      "sequence_id": "clip-002881",
+      "source_sequence_id": "P0012_73e66984",
+      "split": "train_aria",
+      "clip_id": 2881,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0012"
+    },
+    {
+      "sequence_id": "clip-002308",
+      "source_sequence_id": "P0009_8c0caf6c",
+      "split": "train_aria",
+      "clip_id": 2308,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0009"
+    },
+    {
+      "sequence_id": "clip-002031",
+      "source_sequence_id": "P0002_65085bfc",
+      "split": "train_aria",
+      "clip_id": 2031,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0002"
+    },
+    {
+      "sequence_id": "clip-001947",
+      "source_sequence_id": "P0001_b2bcbe28",
+      "split": "train_aria",
+      "clip_id": 1947,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0001"
+    },
+    {
+      "sequence_id": "clip-002159",
+      "source_sequence_id": "P0003_ebdc6ff7",
+      "split": "train_aria",
+      "clip_id": 2159,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0003"
+    },
+    {
+      "sequence_id": "clip-002535",
+      "source_sequence_id": "P0010_b152143e",
+      "split": "train_aria",
+      "clip_id": 2535,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0010"
+    },
+    {
+      "sequence_id": "clip-003271",
+      "source_sequence_id": "P0015_53358a64",
+      "split": "train_aria",
+      "clip_id": 3271,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0015"
+    },
+    {
+      "sequence_id": "clip-003174",
+      "source_sequence_id": "P0014_9a25ec6a",
+      "split": "train_aria",
+      "clip_id": 3174,
+      "frame_count": 150,
+      "role": "validation",
+      "participant": "P0014"
+    }
+  ],
+  "seed": 42,
+  "selection": "Sort eligible official train/Aria IDs; Python Random(42).shuffle. Retain five originals. Repeatedly select an unused recording with fewest represented participant clips, breaking ties by shuffled rank. Metadata only; no predictions examined.",
+  "frozen_at": "2026-12-03T20:21:51Z",
+  "model_settings": "configs/experiments/gravity_benchmark.json",
+  "cache_root": "outputs/gravity-benchmark/shared-edina",
+  "original_reference_root": "outputs/hot3d-benchmark/hot3d-five-20261201",
+  "original_prediction_root": "outputs/gravity-benchmark/experiment-1-model-comparison/predictions",
+  "experiment3_root": "outputs/gravity-benchmark/experiment-3-frame-selection",
+  "experiment4_root": "outputs/gravity-benchmark/experiment-4-adaptive-sampling",
+  "random_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49
+  ],
+  "selection_counts": [
+    6,
+    12,
+    25,
+    50
+  ],
+  "aggregation_counts": [
+    6,
+    12,
+    25,
+    50,
+    150
+  ],
+  "frame_counts": [
+    3,
+    5,
+    6,
+    8,
+    10,
+    12,
+    16,
+    20,
+    25,
+    32,
+    40,
+    50,
+    75,
+    100,
+    150
+  ],
+  "adaptive_counts": [
+    12,
+    16,
+    24,
+    32,
+    40,
+    50
+  ],
+  "equivalence_margins": {
+    "mean_deg": 0.5,
+    "p95_deg": 1.0,
+    "worst_deg": 2.0,
+    "exceedance_percentage_points": 2.0
+  },
+  "equivalence_note": "Paired comparison to same-method 150-frame baseline; all error margins, >3/5/10 rates and no extra failures must hold. Reliability is relative to full-frame baseline, not an absolute accuracy guarantee.",
+  "aggregation_parameters": {
+    "huber_deg": 5.0,
+    "angular_mad_multiplier": 3.0,
+    "mad_floor_deg": 0.1
+  },
+  "diagnostic_inlier_deg": 5.0
+}

@@ -11,7 +11,13 @@ The user selected EDINA, deferred Experiment 2 and G3T, and requested twenty-cli
 frame-selection, aggregation, frame-count and conditional adaptive-stopping
 experiments. The [revision 1 plan](../plans/gravity-benchmark-experiments-3-4.md)
 was explicitly approved by the user on 2026-12-03.
-No new clips have been selected or inferred and no sampling results are claimed.
+Selection is frozen at 2026-12-03T20:21:51Z: twenty clips from twenty distinct
+recordings and all nine available participants. The original five remain
+development; fifteen added clips are validation. The exact IDs, seeded rule and
+full-frame equivalence margins are in
+[`gravity_sampling.json`](../../../configs/experiments/gravity_sampling.json).
+Additional RGB/camera-reference preparation is in progress; validation inference
+and results remain pending.
 
 Read-only preflight verified all **750 original EDINA predictions**: complete
 ordered frame IDs, valid finite camera vectors, finite Laplacian sharpness and
@@ -20,13 +26,50 @@ correspondence. Local metadata provides **1,516** eligible 150-frame public
 `train_aria` clips from **124 recordings and nine participants**. Five recordings
 and participants are already represented; four participants and 119 recordings
 remain unseen. Twenty distinct recordings are feasible, but twenty distinct
-participants are not. Only the original five archives are downloaded.
+participants are not. The initial sandbox download failed DNS and returned the
+incomplete existing directory; explicit file checks caught this. The network
+retry obtained all twenty frozen archives.
 
 Evidence: `/tmp/gravity-experiments-3-4-preflight-20261203.log` (local, ephemeral),
 existing Experiment 1 prediction records, and `data/source/hot3d/clip_{definitions,splits}.json`.
 This checks reuse readiness, not new experimental accuracy. Existing sharpness
 values can be reused; separate scoring overhead was not timed in Experiment 1
 and must be measured for Experiment 3.
+
+### Offline sampling contract and development freeze
+
+`evaluation/gravity_sampling.py` provides directed aggregation, deterministic and
+seeded selection, nested gap-filling schedules and GT-free agreement diagnostics.
+The existing production MAD helper is called unchanged; the five new methods
+never flip directions. Three valid inputs/inliers are required. Spherical median
+and Huber objectives use SciPy optimization; failures remain explicit.
+`evaluation/gravity_sampling_experiments.py` separates development from validation;
+development opens only original clips, and validation checks frozen settings.
+No new dependency or production-alignment modification is needed.
+
+Development completed at **2026-12-03T20:28:53Z**, before added-clip inference.
+Its frozen choices are **uniform temporal sampling + angular MAD**. The
+tail-aware selection score was 6.646 for uniform, 7.679 for random, 14.545 for
+globally sharpest and 10.157 for bin-sharpest (score definition in settings).
+A candidate agreement rule passed the declared development screening, authorizing
+the conditional adaptive experiment; it is not yet validated reliability evidence.
+Parameters, candidate thresholds and individual development estimates are local:
+[`experiment-4-adaptive-sampling/settings.json`](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/settings.json).
+
+The shared cache references original predictions/RGB/GT by symlink and stores
+new predictions once. New references contain only camera transforms and frame
+identity, avoiding unused hand meshes. Experiment reports contain subset metrics,
+not copies of predictions. Existing Experiment 1 evidence is preserved.
+
+From the repository root, use `PYTHONPATH=src` with
+`scripts/benchmark_gravity_sampling.py`: `prepare`, `develop`, `overhead`, `report`
+and `render` use `.venv-pipeline/bin/python`; `infer` uses `.venv-handflow/bin/python`
+with GPU access. Preparation requires the frozen source archives. `develop` refuses
+to overwrite its frozen decision; run it before validation scoring. `report`
+computes validation subsets; `render` regenerates tables and exactly five figures
+from existing experiment metrics without repeating sampling or inference.
+`overhead` measures three decode/sharpness passes and verifies cached scores.
+All outputs remain ignored and unavailable in a fresh clone.
 
 ## Experiment 1 outcome — 2026-12-03
 
