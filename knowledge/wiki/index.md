@@ -41,7 +41,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Topics and evidence
 
-- [Gravity benchmark](experiments/gravity-benchmark.md) — Experiment 1 protocol, official model interfaces, GT geometry and local evidence; lightweight runs in progress, G3T blocked by shared VRAM at the user's direction.
+- [Gravity benchmark](experiments/gravity-benchmark.md) — Experiment 1 complete with 3,000 valid lightweight predictions; EDINA recommended for review, G3T blocked by shared VRAM at the user's direction.
 
 - [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — active HOT3D preparation, method adapters and scoring/report contracts; historical TACO workflow preserved.
 - [HOT3D benchmark preflight](experiments/hot3d-benchmark-preflight.md) — public split decision, rectification needs, released new-method paths and camera-error interpretation; static review, no HOT3D runs yet.

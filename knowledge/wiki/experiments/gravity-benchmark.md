@@ -5,19 +5,51 @@ HaWoR remains the hand reconstruction model. Production gravity alignment and
 Experiments 2/3 are unchanged. The five public HOT3D clips are preliminary
 engineering evidence, not a generalization test.
 
-## Current execution
+## Experiment 1 outcome — 2026-12-03
 
-Four lightweight configurations passed smoke inference and are running all 750
-frames. G3T is **blocked**: its 12-frame smoke attempt exhausted shared GPU memory.
+Four lightweight configurations completed all 750 frames each: **3,000/3,000
+valid predictions**, with no failed full inference calls. G3T is **blocked**:
+its 12-frame smoke attempt exhausted shared GPU memory.
 The user explicitly requested leaving the other workloads running and reporting
 G3T blocked. No 50/150-frame G3T trial or idle-GPU capacity claim follows from this
-failure. Final model selection is pending completed lightweight results.
+failure. Experiment 1 is complete under this user amendment; model selection
+awaits user review before any subsequent experiment or production change.
 
 Local, ignored evidence lives in
 [`outputs/gravity-benchmark/experiment-1-model-comparison/`](../../../outputs/gravity-benchmark/experiment-1-model-comparison/).
 It is unavailable in a fresh clone. Model assets are also local, under
 `data/models/{geocalib,perspective-fields,g3t}/`; prepared videos and GT remain in
 `outputs/hot3d-benchmark/hot3d-five-20261201/`.
+
+Recommend **Perspective Fields EDINA** as the next accuracy and efficiency
+baseline, retaining GeoCalib with focal prior for the uncertainty comparison:
+the released EDINA regression checkpoint has no gravity uncertainty output.
+The [comparison report](../../../outputs/gravity-benchmark/experiment-1-model-comparison/comparison.md)
+contains separate 12/50/150-frame tables, coverage, robust decisions, cold/warm
+measurements, 23 figures across all twelve requested categories, and conclusions.
+
+| Model | Mean frame error | Median frame error | P95 frame error | Mean clip error | Worst clip error | Warm seconds/clip | Peak model allocation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GeoCalib + focal | 20.63° | 2.33° | 92.68° | 20.32° | 63.88° | 46.95 | 0.35 GiB |
+| GeoCalib no prior | 21.15° | 2.90° | 93.16° | 20.71° | 65.53° | 45.64 | 0.35 GiB |
+| Perspective Fields GSV | 15.74° | 6.32° | 58.93° | 14.65° | 33.60° | 14.40 | 0.51 GiB |
+| Perspective Fields EDINA | 7.63° | 5.80° | 17.77° | 4.97° | 12.26° | 14.58 | 0.51 GiB |
+
+These are all-frame, equal-clip results on a **shared RTX 4090**. EDINA also
+leads mean frame/clip accuracy on both matched subsets and has the smallest
+variation in mean frame error across clips (population standard deviation
+3.24°, versus 24.02° for GeoCalib + focal). GeoCalib + focal has the best median
+and higher fractions within 1°/3°/5°; its known focal improves overall means
+modestly but does not resolve the large failures. EDINA is worse on two clips
+than GSV, so its aggregate improvement is not a universal gain.
+
+On `clip-003263`, mean frame errors are 61.77°/63.07°/33.91°/6.17° in table
+order. GeoCalib + focal reaches 104.45° at frame 62; EDINA reaches 71.03° on
+`clip-002772` frame 59. Across 750 predictions, counts above 90° are 64/77/4/0.
+The existing robust aggregation rejects 124/136/125/93 predictions, with zero
+sign flips, and can worsen a failure: focal GeoCalib's `clip-003263` aggregate
+increases from 63.88° to 90.56°. No filtering recommendation follows from this
+secondary comparison. G3T's accuracy and computational benefit remain unknown.
 
 ## Verified model interfaces
 
@@ -115,5 +147,12 @@ inverted predictions yield 0°/180°; invalid/cancelling estimates, unequal vali
 support and robust flips are covered. Official PF projected UP agrees for four
 roll/pitch cases including 150° roll. The initial zero-pitch tolerance failure and
 corrected upstream infinity-approximation tolerance are preserved in logs.
-First/last smoke overlays were visually inspected. Model setup failures and the
-G3T OOM remain in `logs/`; full-result verification is pending.
+First/last smoke overlays were inspected before full inference. Independent
+post-run scoring verified all 3,000 cached vectors, GT/world transforms,
+timestamps, timing sums, per-clip aggregates and coverage/common support
+(`logs/final-validation.log`). Both PF checkpoints have zero missing/unexpected
+state keys (`logs/perspective-checkpoint-keys.log`). First/middle/last overlays
+from all five clips and each model's worst frame were inspected alongside the
+comparison charts; `logs/review.json` records observations and limitations.
+Model setup failures, the initial numerical-tolerance failure and the G3T OOM
+remain in `logs/`. No G3T inference output has been validated.

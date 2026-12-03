@@ -29,9 +29,16 @@ def collect(settings, references, phase):
     root = Path(settings["output_root"])
     folder = root / ("predictions" if phase == "full" else "logs/smoke")
     records = {}
-    for path in folder.glob("*-clip-*.json"):
+    paths = list(folder.glob("*-clip-*.json"))
+    if phase == "full":
+        # Reference failed smoke attempts in place; never count successful smoke
+        # predictions as full benchmark observations or duplicate their caches.
+        paths += [p for p in (root / "logs/smoke").glob("*-clip-*.json") if json.loads(p.read_text()).get("failure")]
+    for path in paths:
         record = json.loads(path.read_text())
         name, model, count = record["clip_id"], record["model"], record["frames_requested"]
+        if (model, count, name) in records:
+            continue
         rows = record["frames"]
         indices = np.array([r["frame_index"] for r in rows])
         vectors = np.array([r.get("up_camera") or [np.nan] * 3 for r in rows], float)
@@ -124,16 +131,16 @@ def common_support(settings, references, records, curves):
     return results
 
 
-def overlays(settings, references, records, destination, *, smoke=False):
+def overlays(settings, references, records, destination, *, smoke=False, frame_indices=None):
     import matplotlib.pyplot as plt
 
     models = list(settings["models"])
-    names = list(references)[:1] if smoke else list(references)
+    names = list(frame_indices) if frame_indices else list(references)[:1] if smoke else list(references)
     for name in names:
-        indices = [0, 149] if smoke else subset_indices(150, 50)[[0, 25, -1]].tolist()
+        indices = frame_indices[name] if frame_indices else [0, 149] if smoke else subset_indices(150, 50)[[0, 25, -1]].tolist()
         ref = references[name]
         frames = dict(read_video_frames(ref["video"], 150, indices))
-        fig, axes = plt.subplots(len(indices), len(models), figsize=(18, 4 * len(indices)), layout="constrained")
+        fig, axes = plt.subplots(len(indices), len(models), figsize=(18, 4 * len(indices)), layout="constrained", squeeze=False)
         k = ref["intrinsics"]
         for col, model in enumerate(models):
             count = (12 if smoke else 50) if model == "g3t" else 150
@@ -161,8 +168,10 @@ def overlays(settings, references, records, destination, *, smoke=False):
                 ax.set_title(f"{settings['models'][model]['label']}\nframe {index}: {detail}", fontsize=10)
                 ax.set(xlim=(0, 1024), ylim=(1024, 0))
                 ax.axis("off")
-        fig.suptitle(f"{name}: projected UP — white: HOT3D GT; color: model\nSigned directions, no filtering or sign correction")
-        fig.savefig(destination / f"12-overlays-{name}.png", dpi=140)
+        description = "Post-run worst-frame diagnostic; not used for selection" if frame_indices else "Signed directions, no filtering or sign correction"
+        fig.suptitle(f"{name}: projected UP — white: HOT3D GT; color: model\n{description}")
+        suffix = "-failures" if frame_indices else ""
+        fig.savefig(destination / f"12-overlays-{name}{suffix}.png", dpi=140)
         plt.close(fig)
 
 
@@ -270,7 +279,7 @@ def comparison_charts(settings, references, per_clip, summaries, curves, destina
             ax.plot(counts, [value(model, count, field) for count in counts], "o-", color=color, label=label)
         ax.set(xlabel="Frames per clip", ylabel=label_y, xticks=counts)
         ax.grid(alpha=.2)
-    axes[-1].legend(fontsize=8)
+    axes[-1].legend(fontsize=8, loc="center right")
     fig.suptitle("Matched temporal subsets; single-image results reuse the all-frame cache")
     finish(fig, "07-matched-frame-counts.png")
 
@@ -280,16 +289,19 @@ def comparison_charts(settings, references, per_clip, summaries, curves, destina
                  "GPU memory: Torch model allocations versus device including other workloads", "09-peak-vram.png")
     for field, axis_label, filename in [("runtime_per_clip_s", "Warm runtime per clip (s)", "10-accuracy-runtime.png"),
                                         ("peak_vram_gib", "Peak model Torch allocation (GiB)", "11-accuracy-vram.png")]:
-        fig, axes = plt.subplots(1, 3, figsize=(16, 4), sharey=True, layout="constrained")
+        fig, axes = plt.subplots(1, 3, figsize=(16, 4), sharex=True, sharey=True, layout="constrained")
         for ax, count in zip(axes, counts):
             for model, color, label in zip(models, colors, labels):
                 x, y = value(model, count, field), value(model, count, "mean_clip_error_deg")
                 if np.isfinite(x) and np.isfinite(y):
                     ax.scatter(x, y, color=color, s=60, label=label)
-                    ax.annotate(label, (x, y), xytext=(4, 4), textcoords="offset points", fontsize=7)
             ax.set(title=f"{count} frames/clip", xlabel=axis_label, ylabel="Mean clip gravity error (°)")
             ax.grid(alpha=.2)
             ax.margins(.3)
+        axes[-1].set_ylim(bottom=0)
+        if field == "runtime_per_clip_s":
+            axes[-1].set_xlim(left=0)
+        axes[-1].legend(fontsize=8)
         finish(fig, filename)
 
 def comparison_markdown(settings, summaries, per_clip, common, records):
@@ -299,8 +311,10 @@ def comparison_markdown(settings, summaries, per_clip, common, records):
     def number(value, suffix=""):
         return "—" if value is None else f"{value:.2f}{suffix}"
 
+    complete = [r["model"] for r in summaries if r["frames_used"] == 150 and r["valid_frames"] == r["expected_frames"]]
+    missing = [labels[m] for m in settings["models"] if m not in complete]
     lines = ["# Experiment 1 — gravity model comparison", "",
-             "Four lightweight configurations evaluated; **G3T blocked by shared GPU memory at the user's direction**.",
+             f"{len(complete)} configurations have complete 750-frame predictions. Incomplete or unavailable: {', '.join(missing) or 'none'}.",
              "Five public HOT3D clips are a preliminary engineering benchmark, not evidence of generalization.", "",
              "## Protocol and interpretation", "",
              "All frame errors are signed angles in degrees against HOT3D GT camera-space up. Opposite directions count as 180°. "
@@ -323,7 +337,7 @@ def comparison_markdown(settings, summaries, per_clip, common, records):
         lines += [f"## {'All-frame' if count == 150 else 'Matched-subset'} evaluation: {count} frames/clip", "",
                   "| " + " | ".join(columns) + " |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for row in (r for r in summaries if r["frames_used"] == count):
-            values = [labels[row["model"]], str(count), number(row["mean_frame_error_deg"], "°"), number(row["p95_frame_error_deg"], "°"),
+            values = [labels[row["model"]], str(count) if row["valid_frames"] else f"0 / {count} requested", number(row["mean_frame_error_deg"], "°"), number(row["p95_frame_error_deg"], "°"),
                       number(row["mean_clip_error_deg"], "°"), number(row["worst_clip_error_deg"], "°"),
                       number(row["runtime_per_clip_s"], " s"), number(row["effective_fps"]), number(row["peak_vram_gib"], " GiB")]
             lines.append("| " + " | ".join(values) + " |")
@@ -367,16 +381,7 @@ def comparison_markdown(settings, summaries, per_clip, common, records):
             error = float(np.mean(values)) if all(v is not None for v in values) else None
             lines.append(f"| {labels[model]} | {count} | {number(error)} | {sum(len(r['robust_rejected_frames']) for r in rows)} | "
                          f"{sum(len(r['robust_sign_flipped_frames']) for r in rows)} | {sum(v is None for v in values)} |")
-    lines += ["", "## G3T limitation and preserved failures", "",
-              "The released full G3T model at 518×518 with official bfloat16 autocast failed on the 12-frame smoke subset. "
-              "The OOM reported 10.40 GiB allocated by this process while three other compute processes used about 10.9 GiB. "
-              "The user then instructed keeping other work running and reporting G3T blocked. The 50/150-frame cases were not attempted. "
-              "This is not evidence that G3T cannot run on an idle RTX 4090, and no G3T accuracy or cost-benefit conclusion is available. "
-              "See `logs/smoke/g3t-12-clip-002772.json` and `logs/smoke-g3t-12.log`.", "",
-              "Initial Perspective Fields imports lacked pyequilib and scikit-learn; pinned additions resolved them. "
-              "The first official-field sign check used an excessively tight tolerance at zero pitch; the official generator "
-              "approximates infinity at 1e8 pixels. The corrected tolerance is 4e-7 in unit image direction at zero pitch, "
-              "1e-10 elsewhere. Both attempts remain under `logs/`.", "",
+    lines += ["",
               "## Reproducibility and uncertainty cache", "",
               "`settings.json` records the frozen protocol, subsets, revisions, checkpoint hashes and uncertainty definitions. "
               "`predictions/*-model.json` records actual package versions, loading measurements and GPU state. "
@@ -387,6 +392,9 @@ def comparison_markdown(settings, summaries, per_clip, common, records):
     review_path = root / "logs/review.json"
     if review_path.exists():
         review = json.loads(review_path.read_text())
+        lines += ["## Limitations and preserved failures", ""]
+        for paragraph in review.get("limitations", []):
+            lines += [paragraph, ""]
         lines += ["## Conclusions and recommendation", ""]
         for paragraph in review["conclusions"]:
             lines += [paragraph, ""]
@@ -396,6 +404,17 @@ def comparison_markdown(settings, summaries, per_clip, common, records):
     for path in sorted((root / "figures").glob("*.png")):
         lines.append(f"- [{path.stem}](figures/{path.name})")
     return "\n".join(lines) + "\n"
+
+
+def worst_frames(records):
+    examples = {}
+    for model in {key[0] for key in records}:
+        candidates = [(r["error_deg"], name, r["frame_index"]) for (m, count, name), rec in records.items()
+                      if m == model and count == 150 for r in rec["frames"] if r.get("valid") and r.get("error_deg") is not None]
+        if candidates:
+            _, name, index = max(candidates)
+            examples.setdefault(name, set()).add(index)
+    return {name: sorted(indices) for name, indices in sorted(examples.items())}
 
 
 def write_report(settings, *, phase="full"):
@@ -417,13 +436,21 @@ def write_report(settings, *, phase="full"):
     save_csv(root / "common_support.csv", common)
     comparison_charts(settings, references, per_clip, summaries, curves, figures)
     overlays(settings, references, records, figures)
+    examples = worst_frames(records)
+    if examples:
+        overlays(settings, references, records, figures, frame_indices=examples)
     (root / "comparison.md").write_text(comparison_markdown(settings, summaries, per_clip, common, records))
-    snapshot = dict(settings, subsets={str(n): subset_indices(150, n).tolist() for n in settings["subset_counts"]},
+    snapshot = dict(settings, dataset_settings=json.loads(Path(settings["dataset_config"]).read_text()),
+                    reference_intrinsics={name: ref["intrinsics"] for name, ref in references.items()},
+                    subsets={str(n): subset_indices(150, n).tolist() for n in settings["subset_counts"]},
                     uncertainty_definitions={
                         "geocalib": "roll/pitch: sqrt inverse-Hessian diagonal in radians; gravity: sqrt largest eigenvalue of roll/pitch covariance, radians. Full native covariance preserved. Focal covariance uses internal processed pixels; angular block rad^2. Confidence maps are native learned weights.",
                         "perspective": "Selected released regression checkpoints expose no uncertainty/covariance or field confidence.",
                         "g3t": "No gravity uncertainty; point/depth confidence exp(raw)+1 is not a gravity-error probability."},
-                    g3t_status="blocked after shared-GPU OOM; larger trials not attempted per user",
+                    model_status={m: {"valid_frames": next(r["valid_frames"] for r in summaries if r["model"] == m and r["frames_used"] == 150),
+                                      "expected_frames": 750} for m in settings["models"]},
                     timing_limitation="User-authorized shared RTX 4090; not idle-device measurements")
+    if (root / "logs/review.json").exists():
+        snapshot["review"] = json.loads((root / "logs/review.json").read_text())
     write_json(root / "settings.json", snapshot, overwrite=True)
     print(f"Saved {root / 'comparison.md'} and {len(list(figures.glob('*.png')))} figures")
