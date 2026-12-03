@@ -5,71 +5,168 @@ HaWoR remains the hand reconstruction model. Production gravity alignment is
 unchanged. The five public HOT3D clips are preliminary engineering evidence,
 not a generalization test.
 
-## Experiments 3/4 planning — 2026-12-03
+## Experiments 3/4 outcome — 2026-12-03
 
-The user selected EDINA, deferred Experiment 2 and G3T, and requested twenty-clip
-frame-selection, aggregation, frame-count and conditional adaptive-stopping
-experiments. The [revision 1 plan](../plans/gravity-benchmark-experiments-3-4.md)
-was explicitly approved by the user on 2026-12-03.
-Selection is frozen at 2026-12-03T20:21:51Z: twenty clips from twenty distinct
-recordings and all nine available participants. The original five remain
-development; fifteen added clips are validation. The exact IDs, seeded rule and
-full-frame equivalence margins are in
-[`gravity_sampling.json`](../../../configs/experiments/gravity_sampling.json).
-Additional RGB/camera-reference preparation is in progress; validation inference
-and results remain pending.
+The [approved revision 1 plan](../plans/gravity-benchmark-experiments-3-4.md) is
+fulfilled. The user selected EDINA and deferred Experiment 2/G3T. **The expanded
+benchmark does not establish reliable absolute gravity accuracy**, even with
+all 150 frames. No production change, HaWoR run or inference optimization followed.
 
-Read-only preflight verified all **750 original EDINA predictions**: complete
-ordered frame IDs, valid finite camera vectors, finite Laplacian sharpness and
-inference/preprocessing timings, and exact prepared-source/GT timestamp
-correspondence. Local metadata provides **1,516** eligible 150-frame public
-`train_aria` clips from **124 recordings and nine participants**. Five recordings
-and participants are already represented; four participants and 119 recordings
-remain unseen. Twenty distinct recordings are feasible, but twenty distinct
-participants are not. The initial sandbox download failed DNS and returned the
-incomplete existing directory; explicit file checks caught this. The network
-retry obtained all twenty frozen archives.
+Local, ignored reports contain separate development/validation/combined tables,
+individual subset metrics, frozen settings, logs and exactly five figures:
 
-Evidence: `/tmp/gravity-experiments-3-4-preflight-20261203.log` (local, ephemeral),
-existing Experiment 1 prediction records, and `data/source/hot3d/clip_{definitions,splits}.json`.
-This checks reuse readiness, not new experimental accuracy. Existing sharpness
-values can be reused; separate scoring overhead was not timed in Experiment 1
-and must be measured for Experiment 3.
+- [Experiment 3: sharpness and selection](../../../outputs/gravity-benchmark/experiment-3-frame-selection/comparison.md).
+- [Experiment 4: aggregation, counts and adaptive stopping](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/comparison.md).
+- [Shared EDINA cache](../../../outputs/gravity-benchmark/shared-edina/predictions/):
+  **3,000/3,000 valid predictions and sharpness scores**, with 750 original records
+  referenced by symlink and 2,250 newly inferred frames. Evidence is unavailable
+  in a fresh clone; source archives, prepared RGB and model assets remain local.
 
-### Offline sampling contract and development freeze
+### Frozen protocol and conclusions
 
-`evaluation/gravity_sampling.py` provides directed aggregation, deterministic and
-seeded selection, nested gap-filling schedules and GT-free agreement diagnostics.
-The existing production MAD helper is called unchanged; the five new methods
-never flip directions. Three valid inputs/inliers are required. Spherical median
-and Huber objectives use SciPy optimization; failures remain explicit.
-`evaluation/gravity_sampling_experiments.py` separates development from validation;
-development opens only original clips, and validation checks frozen settings.
-No new dependency or production-alignment modification is needed.
+Selection was frozen at **20:21:51Z**, before added-clip inference: twenty clips
+from twenty recordings and all nine available public Aria participants. Seed 42
+balances participant counts while excluding reused recordings. The original five
+clips are development; fifteen additions are validation. The
+[frozen clip config](../../../configs/experiments/gravity_sampling.json) owns IDs,
+rectification, counts, seeds and full-frame comparison margins. Participant overlap
+between splits and unknown EDINA training overlap limit generalization claims.
 
-Development completed at **2026-12-03T20:28:53Z**, before added-clip inference.
-Its frozen choices are **uniform temporal sampling + angular MAD**. The
-tail-aware selection score was 6.646 for uniform, 7.679 for random, 14.545 for
-globally sharpest and 10.157 for bin-sharpest (score definition in settings).
-A candidate agreement rule passed the declared development screening, authorizing
-the conditional adaptive experiment; it is not yet validated reliability evidence.
-Parameters, candidate thresholds and individual development estimates are local:
-[`experiment-4-adaptive-sampling/settings.json`](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/settings.json).
+Methods and numeric stopping thresholds were frozen at **20:28:53Z**, before
+validation inference. Development selected **uniform temporal sampling + angular
+MAD rejection**. Validation was not used to switch aggregators. Full-frame results:
 
-The shared cache references original predictions/RGB/GT by symlink and stores
-new predictions once. New references contain only camera transforms and frame
-identity, avoiding unused hand meshes. Experiment reports contain subset metrics,
-not copies of predictions. Existing Experiment 1 evidence is preserved.
+| Split | Normalized mean: mean error | Angular MAD: mean error | Angular MAD: worst error | Angular MAD: >5° / >10° |
+| --- | ---: | ---: | ---: | ---: |
+| Development, 5 clips | 4.974° | 4.254° | 8.355° | 20.0% / 0.0% |
+| Validation, 15 clips | 26.374° | 28.133° | 79.965° | 73.3% / 53.3% |
+| Combined, 20 clips | 21.024° | 22.163° | 79.965° | 60.0% / 40.0% |
+
+- **Selection/sharpness:** retain uniform sampling and omit sharpness. Pooled
+  validation sharpness/error correlations are weakly negative (Pearson −0.205,
+  Spearman −0.216), but within-clip sharpness quartiles do not show a dependable
+  accuracy gain. Globally sharpest selection is poor; bin-sharpest results vary
+  by budget/split. Full-resolution scoring costs approximately **3.0 s/clip**, in
+  addition to **0.56 s** decoding, measured over three passes per clip.
+- **Aggregation:** retain the development-selected angular MAD as the experiment
+  configuration, without claiming it generalizes better than normalized mean.
+  The latter has lower validation mean error but more >10° full-frame estimates.
+  None of the six aggregators resolves the large validation failures.
+- **Frame count:** **100 evenly spaced frames** is the conservative recommendation
+  for matching the full-frame baseline across deterministic and 50-seed stratified
+  schedules. The smallest qualifying counts are 75/100/75 for development,
+  validation/combined. Both 100 and 150 qualify in every split. Its
+  validation mean/worst errors are **28.147°/80.097°**. This is relative baseline
+  equivalence, **not a reliable minimum for accurate gravity**. The declared
+  engineering margins are not statistical noninferiority bounds or a population
+  guarantee; count selection is sensitive to tail/exceedance tolerances.
+- **Runtime:** N=100 projects approximately **9.6 s versus 14.1 s/clip**, or
+  **1.47×** warm speedup versus 150-frame EDINA without sharpness. These estimates
+  sum measured cached calls plus decoding; loading/cold warm-up are excluded.
+  Shared-GPU timing and CPU overhead are explicitly distinguished in the reports.
+- **Adaptive:** reject stopping as a reliability guarantee. Over 50 schedules on
+  each validation clip it consumes **39.09 frames** on average, stops early
+  **30.4%** of the time and flags **69.6%** at the 50-frame cap. Among 228 accepted
+  estimates, **30 (13.16%) exceed 5°** and **28 (12.28%) exceed 10°**. These are
+  dependent schedules from fifteen clips, not 750 independent trials. The
+  [frozen experimental thresholds](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/settings.json)
+  remain diagnostic only; no stopping thresholds are recommended.
+
+Confidently incorrect examples include `clip-002159` at N=12: 18.04° GT error,
+8.33° p90 residual, 2.50° interleaved disagreement and 0.9959 resultant length;
+`clip-002881` at N=16 has 14.73° error with only 0.50° interleaved disagreement.
+Other clips remain near 80° even at full budget. These numerical failures are
+verified; their visual/model causes remain unverified. Results condition on
+released GT rotations and five-second clips, not production estimated cameras.
+
+### Corrections and verification
+
+Visual inspection of the initial count plot exposed an implementation error:
+`array_split` concentrated shorter temporal bins at the end, overweighting later
+frames at budgets such as N=100. Final results use
+`floor(linspace(0,150,N+1))` boundaries. Both splits were recomputed from cached
+predictions; method, selection, numeric stopping thresholds and equivalence
+margins stayed fixed. The decision file remained byte-identical. Superseded
+numerical results and the correction record remain in Experiment 4 `logs/`.
+A separate pre-validation correction restored equal clip weights when some
+schedules fail. Neither correction reran inference or selected clips by quality.
+The original development freeze is preserved, rather than rewritten as if the
+corrected sampler had been used initially.
+
+Verification evidence:
+
+- [Data preflight](../../../outputs/gravity-benchmark/experiment-3-frame-selection/logs/data-preflight.log):
+  all 3,000 raw source timestamps/identities, RGB dimensions/focal and rectified
+  GT quaternion rotations checked independently; maximum rotation element error
+  2.98e-8. The initial sandbox download failure and successful network retry are
+  retained in the same log directory.
+- [Cache validation](../../../outputs/gravity-benchmark/experiment-3-frame-selection/logs/cache-validation.log)
+  and [overhead measurements](../../../outputs/gravity-benchmark/experiment-3-frame-selection/logs/overhead.json):
+  all cached predictions are valid; sixty decode/sharpness passes reproduce scores.
+- [Corrected sampling tests](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/logs/temporal-bins-tests.log):
+  fourteen checks pass, including nondivisor temporal balance, directed geometry,
+  analytic spherical solutions, legacy parity, support failures, nested reuse,
+  equal-clip statistics and GT-independent stopping. Twenty-two existing gravity/
+  HOT3D checks passed in the earlier combined contract run.
+- [Final independent audit](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/logs/final-independent-validation.log):
+  8,480 selection and 39,920 Experiment 4 rows checked; 36,100 estimates rescored
+  independently with atan2 (maximum difference 2.15e-12°); all 1,020 adaptive
+  stopping decisions replayed; matched subsets, costs, split identity, all 1,000
+  N=100 temporal-balance cases and freeze chronology verified. Retained failures:
+  four spherical-median and two Huber nonconvergences at N=6, and 364 angular-MAD
+  insufficient-support estimates at N=3. No failures were discarded.
+- [Visual review](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/logs/review.json):
+  all five requested figures inspected. The corrected count curves remove the
+  artificial N=100 spike; persistent large errors and confidently incorrect
+  estimates remain visible. These are numerical-result figures, not a visual
+  diagnosis of model failure causes.
+
+### Reusable workflow
+
+`evaluation/gravity_sampling.py` owns directed aggregation, temporal sampling and
+GT-free agreement. New methods never flip directions; the existing production
+MAD helper remains unchanged. `evaluation/gravity_sampling_experiments.py`
+separates development from validation and rejects changed frozen settings.
+New data preparation saves camera references only, without unused hand meshes.
+No dependency or production-alignment modification was introduced.
 
 From the repository root, use `PYTHONPATH=src` with
-`scripts/benchmark_gravity_sampling.py`: `prepare`, `develop`, `overhead`, `report`
+`scripts/benchmark_gravity_sampling.py`. `prepare`, `develop`, `overhead`, `report`
 and `render` use `.venv-pipeline/bin/python`; `infer` uses `.venv-handflow/bin/python`
-with GPU access. Preparation requires the frozen source archives. `develop` refuses
-to overwrite its frozen decision; run it before validation scoring. `report`
-computes validation subsets; `render` regenerates tables and exactly five figures
-from existing experiment metrics without repeating sampling or inference.
-`overhead` measures three decode/sharpness passes and verifies cached scores.
-All outputs remain ignored and unavailable in a fresh clone.
+with GPU access. `develop` refuses to replace its decision file. `report` evaluates
+validation subsets; `render` only regenerates tables and five figures from saved
+metrics. Reproduction of the corrected historical run must retain the original
+frozen method/threshold choices; the correction receipt records that distinction.
+
+### User-requested GeoCalib failure check — 2026-12-03
+
+After the EDINA results, the user explicitly requested GeoCalib on clips with
+approximately 70–80° error and their predicted uncertainty. The existing runner
+completed **450/450 valid predictions**, using the known focal prior, all 150
+frames per clip, identical RGB and HOT3D GT rotations. No implementation change,
+uncertainty calibration, additional figure or production change was required.
+
+| Clip | EDINA aggregate error | GeoCalib aggregate error | GeoCalib frame-error median | Native uncertainty median / p90 |
+| --- | ---: | ---: | ---: | ---: |
+| clip-001917 | 79.014° | 0.589° | 0.618° | 1.575° / 1.900° |
+| clip-002472 | 79.965° | 0.827° | 0.895° | 3.476° / 4.562° |
+| clip-002535 | 78.179° | 0.555° | 0.776° | 4.180° / 8.654° |
+
+Both aggregate columns use the frozen angular-MAD implementation without flips.
+Normalized mean gives GeoCalib errors 0.590°/0.862°/0.898° and EDINA errors
+62.468°/73.034°/65.801°, respectively: robust aggregation worsens the EDINA bias
+on these clips. Native uncertainty is a **per-frame**, uncalibrated quantity:
+the square root of the largest roll/pitch covariance eigenvalue, converted from
+radians to degrees. It is not uncertainty of the clip aggregate.
+
+GeoCalib resolves these three selected failures. Selection was explicitly based
+on observed EDINA errors, so this diagnostic does not establish a new overall
+model ranking or change the frozen Experiments 3/4 results. Its
+[local report](../../../outputs/gravity-benchmark/experiment-4-adaptive-sampling/logs/geocalib-failure-check/comparison.md)
+links the raw predictions, per-frame metrics and summary. All frame identities
+and timestamps match; independent angle calculations agree within 1.16e-12° and
+native uncertainty matches covariance within 1.09e-8 radians. Model failure
+causes and uncertainty calibration remain unverified.
 
 ## Experiment 1 outcome — 2026-12-03
 

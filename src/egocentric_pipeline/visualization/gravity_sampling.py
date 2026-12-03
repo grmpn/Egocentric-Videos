@@ -8,7 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from egocentric_pipeline.evaluation.gravity_sampling import INDICATORS, METHODS, SELECTIONS
+from egocentric_pipeline.evaluation.gravity_sampling import INDICATORS, METHODS, SELECTIONS, reliable
 from egocentric_pipeline.evaluation.gravity_sampling_experiments import (
     correlations, reliability_metrics, summarize, threshold_metrics, write_json,
 )
@@ -68,7 +68,6 @@ def write_reports(settings, decision, clips, selections, rows):
     overhead_by_clip = {c["sequence_id"]: {
         key: float(np.median([r[key] for r in overhead if r["clip"] == c["sequence_id"]]))
         for key in ("decode_s", "sharpness_s")} for c in clips}
-    method_rows = subset(selections, "combined", method=method)
     shared = (
         "Development: the original five clips. Validation: fifteen frozen additional clips. "
         "Combined: all twenty; every clip has equal weight. Twenty recordings cover nine participants; "
@@ -82,6 +81,14 @@ def write_reports(settings, decision, clips, selections, rows):
         "`../shared-edina/predictions/`; the original five are links to preserved Experiment 1 records. "
         "`metrics.csv` contains individual subset decisions, frame indices, errors and timings.\n\n"
     )
+    if (root4 / "logs/temporal-bins-correction.json").exists():
+        shared += ("Protocol correction: visual review of the first report found that `array_split` placed shorter "
+                   "temporal bins at the end, biasing nondivisor budgets such as N=100. Final results use "
+                   "`floor(linspace(0,150,N+1))` boundaries. Both splits were recomputed offline with the frozen "
+                   "method, selection, numeric stopping thresholds and equivalence margins unchanged; no validation "
+                   "retuning or new inference occurred. Superseded numerical results and the unchanged freeze digest "
+                   "are preserved in Experiment 4 logs. Valid-only summaries were also corrected to weight clips "
+                   "equally when some schedules fail.\n\n")
     timing_note = (
         "Runtime is estimated from the sum of cached, CUDA-synchronized single-frame preprocessing + inference "
         "calls, plus a separately measured full-clip decode, selection and aggregation. EDINA loading and cold "
@@ -178,29 +185,56 @@ def write_reports(settings, decision, clips, selections, rows):
     fixed_adaptive_table = []
     for split in SPLITS:
         for n in (12, 20, 25, 50, 150):
-            group = fixed_rows(rows, split, n)
-            fixed_adaptive_table.append(dict(split=split, strategy=f"fixed-{n}", early_pct=0., unreliable_pct=np.nan,
-                                            false_confidence_pct=np.nan, **summarize(group)))
-        group = subset(rows, split, experiment="adaptive")
-        if group:
-            metrics = threshold_metrics(group, decision["stopping_thresholds"])
-            fixed_adaptive_table.append(dict(split=split, strategy="adaptive", early_pct=100 * np.mean([r["early_stop"] for r in group]),
-                unreliable_pct=100 * np.mean([not r["reliable"] for r in group]),
-                false_confidence_pct=metrics["5"]["false_confidence_pct"], **summarize(group)))
+            for family in ("uniform", "stratified") if n < 150 else ("all",):
+                group = fixed_rows(rows, split, n, family)
+                fixed_adaptive_table.append(dict(split=split, strategy=f"fixed-{n}", family=family,
+                    early_pct=0., unreliable_pct=np.nan, false_confidence_pct=np.nan,
+                    false_confidence_10_pct=np.nan, **summarize(group)))
+        for family in ("uniform", "stratified"):
+            group = [r for r in subset(rows, split, experiment="adaptive")
+                     if (r["schedule"] == "uniform") == (family == "uniform")]
+            if group:
+                metrics = threshold_metrics(group, decision["stopping_thresholds"])
+                fixed_adaptive_table.append(dict(split=split, strategy="adaptive", family=family,
+                    early_pct=100 * np.mean([r["early_stop"] for r in group]),
+                    unreliable_pct=100 * np.mean([not r["reliable"] for r in group]),
+                    false_confidence_pct=metrics["5"]["false_confidence_pct"],
+                    false_confidence_10_pct=metrics["10"]["false_confidence_pct"], **summarize(group)))
     jointly_qualified = set(qualifying_counts["validation"]) & set(qualifying_counts["combined"])
     # A larger count need not pass just because a smaller count did. Recommend
     # the first budget whose complete remaining sweep also passes both groups.
     stable_counts = [n for n in settings["frame_counts"]
                      if all(k in jointly_qualified for k in settings["frame_counts"] if k >= n)]
     n_recommended = min(stable_counts) if stable_counts else 150
-    recommended = summarize(fixed_rows(rows, "validation", n_recommended))
+    recommended = summarize(fixed_rows(rows, "validation", n_recommended, "uniform"))
     all_frames = full_reference(rows, "validation")
     decode = next(r["decode_s"] for r in runtime_table if r["split"] == "validation")
     sharpness_cost = next(r["sharpness_s"] for r in runtime_table if r["split"] == "validation") if "sharpest" in selection else 0
     estimated_speedup = (all_frames["estimated_inference_s"] + decode) / (recommended["estimated_inference_s"] + decode + sharpness_cost)
+    adaptive_checks = []
+    for split in ("validation", "combined"):
+        group = [r for r in subset(rows, split, experiment="adaptive") if r["schedule"].startswith("stratified-")]
+        if group:
+            metrics = threshold_metrics(group, decision["stopping_thresholds"])
+            adaptive_checks.append(equivalent(summarize(group), full_reference(rows, split), settings["equivalence_margins"])
+                                   and metrics["5"]["false_confidence_pct"] <= 5
+                                   and metrics["10"]["false_confidence_pct"] == 0)
+    adaptive_validation = next((r for r in fixed_adaptive_table if r["split"] == "validation" and r["strategy"] == "adaptive" and r["family"] == "stratified"), None)
+    recommend_adaptive = (len(adaptive_checks) == 2 and all(adaptive_checks) and adaptive_validation["mean_frames"] <= .8 * n_recommended)
     text4 = "# Experiment 4 — Aggregation, frame count and reliability\n\n" + shared
+    if all_frames["over_5_pct"] > 5:
+        text4 += (f"**No tested frame count establishes reliable absolute gravity accuracy.** Even the full-frame "
+                  f"validation baseline has mean {all_frames['mean']:.2f}°, worst {all_frames['worst']:.2f}°, "
+                  f"and {all_frames['over_5_pct']:.1f}% above 5°. The frame-count result below establishes "
+                  "comparability to this inaccurate baseline, not a deployable accuracy guarantee.\n\n")
     text4 += f"Frozen aggregation: **{method}**. Frozen selection: **{selection}**. Smallest counts passing the declared full-frame comparison (deterministic and stratified): **{minimums}**. "
     text4 += f"The conservative validation/combined fixed-count recommendation is **{n_recommended} frames**, an estimated **{estimated_speedup:.2f}×** warm cost improvement. This requires that N and every larger tested budget pass both groups. This is relative consistency with the full-frame baseline; it is not an absolute guarantee of <5° error.\n\n"
+    full_table = [dict(split=split, method=m, **summarize(subset(rows, split, experiment="aggregation", method=m, n=150)))
+                  for split in SPLITS for m in dict.fromkeys(["mean", method])]
+    text4 += table(full_table, [("split", "Split"), ("method", "150-frame aggregate"), ("mean", "Mean°"),
+                               ("median", "Median°"), ("p95", "P95°"), ("worst", "Worst°"),
+                               ("over_5_pct", ">5° %"), ("over_10_pct", ">10° %")])
+    text4 += "\nAggregation was selected on development clips. Validation comparisons are reported without switching to a validation winner.\n\n"
     text4 += "## Aggregation comparison\n\nAll six methods use identical index sets: one evenly spaced schedule and 50 stratified schedules per partial budget; all 150 frames form one unique full-budget set. Methods require three valid inputs; rejected support never falls back silently. New methods never flip directions. Legacy MAD is the unchanged production helper applied to already transformed vectors with identity rotations. Its component MAD thresholds and sign flips remain visible in metrics.\n\n"
     text4 += "Spherical geometric median minimizes total geodesic distance. Huber minimizes geodesic Huber loss with a 5° transition, equivalently downweighting larger angular residuals. SciPy Powell optimizes a local exponential-map chart; nonconvergence is a failure. Angular MAD rejects residuals above median + 3×max(1.4826×MAD, 0.1°), then normalizes the retained vector mean. These are offline experiment implementations.\n\n"
     text4 += table(aggregation_table, [("split", "Split"), ("n", "N"), ("method", "Method"), ("mean", "Mean°"), ("p95", "P95°"), ("worst", "Worst°"), ("over_5_pct", ">5° %"), ("over_10_pct", ">10° %"), ("failed", "Failed"), ("insufficient_support", "Insufficient"), ("aggregation_ms", "Median agg ms")])
@@ -210,27 +244,37 @@ def write_reports(settings, decision, clips, selections, rows):
     text4 += table(reliability_table, [("split", "Split"), ("indicator", "Indicator"), ("error_threshold", "Bad error°"), ("pearson", "Pearson r"), ("spearman", "Spearman ρ"), ("positives", "Positives"), ("evaluated", "Evaluated"), ("unavailable", "Missing"), ("auroc", "AUROC"), ("average_precision", "AP")])
     text4 += "\n## Frozen threshold diagnostics and adaptive stopping\n\nNine development rules combine residual median ≤{2,3,5}° (outer loop) and interleaved disagreement ≤{1,2,3}° (inner loop), with p90≤10°, inlier ratio≥0.75, resultant≥0.99 and inlier coverage≥0.7. A stopping rule needs ≥20% acceptance across at least three development clips, ≤5% >5° error among accepted estimates, and zero >10° errors among accepted. Candidate table below evaluates N=12–50; no rule is chosen using validation results. False confidence divides wrong accepted estimates by all accepted estimates; the all-estimate rate is also given. TP means a bad estimate was flagged unreliable.\n\n"
     text4 += table(threshold_table, [("split", "Split"), ("rule", "Rule"), ("target", "Bad error°"), ("acceptance_pct", "Accepted %"), ("tp", "TP"), ("fp", "FP"), ("fn", "FN"), ("tn", "TN"), ("recall", "Recall"), ("precision", "Precision"), ("false_confidence_pct", "False confidence %"), ("false_confidence_all_pct", "False confidence/all %")])
+    wrong = [r for r in rows if r["experiment"] in ("sweep", "adaptive") and 12 <= r["n"] <= 50 and r["valid"]
+             and r["error_deg"] > 5 and reliable(r, decision["stopping_thresholds"])]
+    examples = []
+    for name in sorted({r["clip"] for r in wrong}):
+        examples.append(max((r for r in wrong if r["clip"] == name), key=lambda r: r["error_deg"]))
+    text4 += "\nConfidently incorrect examples: the highest-error accepted estimate per affected clip under the frozen stopping rule. Shared prediction bias survives strong internal agreement; this observation establishes the failure, while its visual/model cause remains unverified.\n\n"
+    text4 += table(examples, [("role", "Split"), ("clip", "Clip"), ("n", "N"), ("error_deg", "GT error°"), ("residual_median_deg", "Median residual°"), ("residual_p90_deg", "P90 residual°"), ("interleaved_deg", "Interleaved°"), ("inlier_ratio", "Inlier ratio"), ("resultant_length", "Resultant"), ("inlier_coverage", "Coverage")]) if examples else "No >5° accepted estimates were observed under this rule. This does not establish a population guarantee.\n"
     if not decision["adaptive_supported"]:
         text4 += "\n**Adaptive stopping was not run:** no development rule met the preregistered support and false-confidence requirements. Thresholds are diagnostic only; recommending them for stopping would contradict this evidence. Fixed strategies alone appear in the accuracy/cost figure. This is the approved conditional outcome, not a missing experiment.\n\n"
     else:
-        text4 += f"\nFrozen stopping thresholds: `{decision['stopping_thresholds']}`. Nested schedules use 12→16→24→32→40→50 frames, filling the largest unsampled gaps and reusing all earlier predictions. GT is used only to score the chosen stopping point. The 50-frame cap flags any estimate still failing the rule.\n\n"
-    text4 += table(fixed_adaptive_table, [("split", "Split"), ("strategy", "Strategy"), ("mean", "Mean°"), ("p95", "P95°"), ("worst", "Worst°"), ("over_5_pct", ">5° %"), ("over_10_pct", ">10° %"), ("mean_frames", "Avg frames"), ("estimated_inference_s", "Est. inference s"), ("early_pct", "Early stops %"), ("unreliable_pct", "Unreliable %"), ("false_confidence_pct", "False confidence >5° %")])
+        text4 += f"\nFrozen stopping thresholds: `{decision['stopping_thresholds']}`. Nested schedules use 12→16→24→32→40→50 frames, filling the largest unsampled gaps and reusing all earlier predictions. GT error never participates in stopping; only the chosen point is retained. The 50-frame cap flags any estimate still failing the rule. Deterministic and 50-seed stratified comparisons are separate. Sequential stopping can accept a misleading early agreement event even if later estimates would fail the rule.\n\n"
+    text4 += table(fixed_adaptive_table, [("split", "Split"), ("strategy", "Strategy"), ("family", "Schedule"), ("mean", "Mean°"), ("p95", "P95°"), ("worst", "Worst°"), ("over_5_pct", ">5° %"), ("over_10_pct", ">10° %"), ("mean_frames", "Avg frames"), ("estimated_inference_s", "Est. inference s"), ("early_pct", "Early stops %"), ("unreliable_pct", "Unreliable %"), ("false_confidence_pct", "False confidence >5° %"), ("false_confidence_10_pct", "False confidence >10° %")])
+    text4 += "\nAdaptive adoption requires the same full-frame equivalence checks on validation and combined results, ≤5% false confidence above 5° and zero above 10°, plus at least 20% fewer frames than the conservative fixed choice. "
+    text4 += ("**Adaptive sampling meets this engineering screen**; report its unreliable flags rather than silently accepting every output.\n\n" if recommend_adaptive else "**Prefer fixed sampling:** the adaptive results do not meet that accuracy/reliability/cost screen. The frozen agreement rule is diagnostic, not a recommended stopping guarantee.\n\n")
     text4 += "\n## Runtime, recommendation and limits\n\n" + timing_note
-    text4 += f"Recommend **{selection} + {method}, fixed {n_recommended} frames** as the conservative full-frame-relative configuration. "
-    text4 += f"On validation this yields mean {recommended['mean']:.3f}°, p95 {recommended['p95']:.3f}°, worst {recommended['worst']:.3f}°, >5° {recommended['over_5_pct']:.2f}% and >10° {recommended['over_10_pct']:.2f}%. "
+    text4 += f"For the benchmark, the conservative fixed configuration is **{selection} + {method}, {n_recommended} frames**. This is a full-frame-equivalent sampling recommendation, not evidence that EDINA is reliable on the expanded dataset. "
+    text4 += f"On validation the deterministic evenly spaced baseline yields mean {recommended['mean']:.3f}°, p95 {recommended['p95']:.3f}°, worst {recommended['worst']:.3f}°, >5° {recommended['over_5_pct']:.2f}% and >10° {recommended['over_10_pct']:.2f}%. "
     text4 += ("Compute no sharpness for this policy. " if "sharpest" not in selection else "Full-frame sharpness scoring is part of its cost. ")
     text4 += "Model bias and shared scene cues can cause confidently wrong estimates; increasing N or measuring agreement cannot establish accuracy against an unknown true gravity direction. No production default was changed.\n\n"
     per_clip = []
     for clip in clips:
-        group = [r for r in fixed_rows(rows, clip["role"], n_recommended) if r["clip"] == clip["sequence_id"]]
+        group = [r for r in fixed_rows(rows, clip["role"], n_recommended, "uniform") if r["clip"] == clip["sequence_id"]]
         per_clip.append(dict(clip=clip["sequence_id"], split=clip["role"], **summarize(group)))
     text4 += table(sorted(per_clip, key=lambda r: r["mean"], reverse=True), [("split", "Split"), ("clip", "Clip"), ("mean", "Mean°"), ("worst", "Worst schedule°"), ("over_5_pct", ">5° %"), ("over_10_pct", ">10° %")])
-    text4 += "\nProtocol notes: one full 150-frame set replaces duplicate seeded full-frame trials; no native confidence analysis is available for EDINA. Global/bin sharpness ties are deterministic. Runtime sessions share GPU resources; decoding/sharpness measurements are separate CPU passes. Only camera references are prepared for new clips. Validation is independent of method/threshold tuning but not necessarily participants or model training data. Fifteen validation clips are insufficient to guarantee a rare-failure rate.\n\n"
+    text4 += "\nProtocol notes: one full 150-frame set replaces duplicate seeded full-frame trials; no native confidence analysis is available for EDINA. Global/bin sharpness ties are deterministic. Runtime sessions share GPU resources; decoding/sharpness measurements are separate CPU passes. Only camera references are prepared for new clips. Validation is independent of method/threshold tuning but not necessarily participants or model training data. Fifteen validation clips are insufficient to guarantee a rare-failure rate. Results are conditional on released GT camera rotations and 150-frame clips; they do not measure estimated-camera errors or establish longer-video production reliability.\n\n"
     text4 += "## Figures\n\n![Frame counts](figures/03-error-frame-count.png)\n\n![Reliability](figures/04-reliability-error.png)\n\n![Accuracy and frames](figures/05-accuracy-frames.png)\n"
     (root4 / "comparison.md").write_text(text4)
     write_json(root4 / "logs/report-summary.json", dict(minimums=minimums, qualifying_counts=qualifying_counts, recommended_n=n_recommended,
         method=method, selection=selection, validation=recommended, speedup_estimate=estimated_speedup,
-        adaptive_supported=decision["adaptive_supported"], reliability=reliability_table))
+        adaptive_supported=decision["adaptive_supported"], recommend_adaptive=bool(recommend_adaptive),
+        adaptive_validation=adaptive_validation, confidently_wrong_examples=examples, reliability=reliability_table))
     plot_figures(root3, root4, clips, rows, settings, decision, quartiles, fixed_adaptive_table)
 
 
@@ -290,7 +334,7 @@ def plot_figures(root3, root4, clips, rows, settings, decision, quartiles, cost_
     save(fig, root4 / "figures", "04-reliability-error.png")
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
     for ax, split in zip(axes, SPLITS):
-        data = [r for r in cost_table if r["split"] == split]
+        data = [r for r in cost_table if r["split"] == split and r["family"] in ("stratified", "all")]
         fixed = [r for r in data if r["strategy"].startswith("fixed")]
         ax.plot([r["mean_frames"] for r in fixed], [r["mean"] for r in fixed], "o-", label="fixed mean error")
         ax.plot([r["mean_frames"] for r in fixed], [r["p95"] for r in fixed], "s--", label="fixed p95 error", alpha=.7)

@@ -21,8 +21,10 @@ INDICATORS = ("residual_median_deg", "residual_p90_deg", "dispersion_deg",
 def select_frames(count, strategy, sharpness, seed=0):
     """Sorted unique indices; ties in sharpness favor earlier frames.
 
-    Uniform includes endpoints. Stratified draws one index per disjoint np.array_split
-    temporal bin. A seed identifies the same subset for every aggregation method.
+    Uniform includes endpoints. Stratified draws one index per temporal bin with
+    floor(linspace(0, frame_count, count+1)) edges. Unlike array_split, rounding
+    differences are spread across time rather than concentrated at the clip end.
+    A seed identifies the same subset for every aggregation method.
     """
     sharpness = np.asarray(sharpness, float)
     n = len(sharpness)
@@ -33,14 +35,17 @@ def select_frames(count, strategy, sharpness, seed=0):
         return subset_indices(n, count)
     if strategy == "random":
         return np.sort(rng.choice(n, count, replace=False))
+    if strategy in ("stratified", "bin_sharpest"):
+        edges = np.linspace(0, n, count + 1).astype(int)
+        bins = [np.arange(start, stop) for start, stop in zip(edges[:-1], edges[1:])]
     if strategy == "stratified":
-        return np.array([rng.choice(bin_) for bin_ in np.array_split(np.arange(n), count)])
+        return np.array([rng.choice(bin_) for bin_ in bins])
     if not np.isfinite(sharpness).all():
         raise ValueError("Sharpness selection requires finite scores for every frame")
     if strategy == "sharpest":
         return np.sort(np.argsort(-sharpness, kind="stable")[:count])
     if strategy == "bin_sharpest":
-        return np.array([bin_[np.argmax(sharpness[bin_])] for bin_ in np.array_split(np.arange(n), count)])
+        return np.array([bin_[np.argmax(sharpness[bin_])] for bin_ in bins])
     raise ValueError(f"Unknown selection strategy: {strategy}")
 
 

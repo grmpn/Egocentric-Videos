@@ -8,7 +8,6 @@ duplicate per-frame predictions. Report rendering is separate from inference.
 import csv
 import json
 import time
-from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -183,11 +182,13 @@ def summarize(rows):
     weights = np.array([1 / len(clips) / counts[r["clip"]] for r in rows])
     errors = np.array([r["error_deg"] for r in rows], float)
     finite = np.isfinite(errors)
-    valid_weights = weights[finite]
+    valid_counts = {c: sum(r["clip"] == c and ok for r, ok in zip(rows, finite)) for c in clips}
+    valid_weights = np.array([1 / valid_counts[r["clip"]] for r, ok in zip(rows, finite) if ok])
     quantiles = np.percentile(errors[finite], [50, 95], weights=valid_weights, method="inverted_cdf") if finite.any() else [np.nan] * 2
     per_clip_errors = [[r["error_deg"] for r in rows if r["clip"] == c and np.isfinite(r["error_deg"])] for c in clips]
     per_clip_sd = [np.std(values) for values in per_clip_errors if values]
     out = dict(clips=len(clips), estimates=len(rows), failed=int((~finite).sum()),
+               clips_without_valid_estimate=sum(count == 0 for count in valid_counts.values()),
                insufficient_support=sum("support" in r.get("failure", "").lower() for r in rows),
                mean=float(np.average(errors[finite], weights=valid_weights)) if finite.any() else np.nan,
                median=float(quantiles[0]), p95=float(quantiles[1]),

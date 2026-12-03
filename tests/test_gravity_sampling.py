@@ -61,9 +61,13 @@ def test_exact_budgets_ties_and_temporal_stratification():
             indices = select_frames(n, strategy, sharpness, 42)
             assert len(indices) == n and np.all(np.diff(indices) > 0)
             assert np.array_equal(indices, select_frames(n, strategy, sharpness, 42))
-        bins = np.array_split(np.arange(150), n)
-        assert all(i in b for i, b in zip(select_frames(n, "stratified", sharpness, 7), bins))
     assert np.array_equal(select_frames(6, "sharpest", sharpness), np.arange(6))
+    # At a nondivisor budget, each temporal third must retain roughly one third
+    # of the samples. Grouping all shorter bins at the end violates this contract.
+    for seed in range(50):
+        indices = select_frames(100, "stratified", sharpness, seed)
+        per_third = np.histogram(indices, bins=[0, 50, 100, 150])[0]
+        assert per_third.min() >= 33 and per_third.max() <= 34
 
 
 def test_nested_sampling_reuses_all_frames_and_fills_gaps():
@@ -104,3 +108,19 @@ def test_summary_weights_clips_equally_and_counts_failures_as_exceedances():
     result = summarize(rows)
     assert result["failed"] == 1 and result["insufficient_support"] == 1
     assert result["over_10_pct"] == pytest.approx(50)
+    # Unequal numbers of valid schedules must not reweight the two clips.
+    rows = [dict(base, clip="a", error_deg=0. if i < 10 else np.nan) for i in range(50)]
+    rows += [dict(base, clip="b", error_deg=10.) for _ in range(50)]
+    assert summarize(rows)["mean"] == pytest.approx(5)
+
+
+def test_adaptive_stop_does_not_use_actual_gt_error():
+    from egocentric_pipeline.evaluation.gravity_sampling_experiments import adaptive_rows
+    settings = dict(adaptive_counts=[12, 16, 24, 32, 40, 50], random_seeds=[0])
+    thresholds = dict(residual_p90_deg=1., interleaved_deg=1., resultant_length=.99)
+    for error in (.5, 25.):
+        clip = dict(sequence_id="synthetic", clip_id=1, role="validation",
+                    world=directions([error] * 150), frame_cost=np.ones(150), decode_s=0.)
+        rows = adaptive_rows(settings, [clip], "mean", thresholds)
+        assert all(r["n"] == 12 and r["reliable"] for r in rows)
+        assert all(r["error_deg"] == pytest.approx(error) for r in rows)

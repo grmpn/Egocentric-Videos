@@ -13,9 +13,9 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Plans
 
-- [Gravity benchmark Experiments 3 and 4](plans/gravity-benchmark-experiments-3-4.md) — approved: expand EDINA to twenty clips, compare sharpness/selection and aggregation/frame counts, and conditionally evaluate adaptive stopping.
+- [Gravity benchmark Experiments 3 and 4](plans/gravity-benchmark-experiments-3-4.md) — fulfilled: twenty-clip EDINA sampling/aggregation study; relative 100-frame equivalence, substantial validation failures and adaptive stopping rejected.
 
-- [Gravity benchmark Experiment 1](plans/gravity-benchmark-experiment-1.md) — approved five-model gravity comparison using frozen HOT3D GT; HaWoR retained, production changes and Experiments 2/3 deferred.
+- [Gravity benchmark Experiment 1](plans/gravity-benchmark-experiment-1.md) — completed historical five-model comparison using frozen HOT3D GT; G3T blocked, production unchanged.
 
 - [HOT3D hand-trajectory benchmark](plans/hot3d-hand-trajectory-benchmark.md) — approved: five public Aria clips; HaWoR, HandFlow, InfiniHand raw/refined and EgoHSI3R, with an added GT-hand/estimated-camera wrist metric.
 - [TACO hand-trajectory benchmark](plans/taco-hand-trajectory-benchmark.md) — historical approved scope; user retired TACO from active evaluation on 2026-12-01 because of GT trust concerns. Preserve its evidence.
@@ -43,7 +43,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Topics and evidence
 
-- [Gravity benchmark](experiments/gravity-benchmark.md) — Experiment 1 complete; user selected EDINA and requested Experiments 3/4. Original 750 EDINA/sharpness records verified reusable; Experiment 2 and G3T deferred.
+- [Gravity benchmark](experiments/gravity-benchmark.md) — Experiments 1/3/4 complete; expanded EDINA validation exposes large errors and false confidence. A requested GeoCalib check resolves three selected failures. Reports, corrected sampling protocol, five figures and verification evidence.
 
 - [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — active HOT3D preparation, method adapters and scoring/report contracts; historical TACO workflow preserved.
 - [HOT3D benchmark preflight](experiments/hot3d-benchmark-preflight.md) — public split decision, rectification needs, released new-method paths and camera-error interpretation; static review, no HOT3D runs yet.
