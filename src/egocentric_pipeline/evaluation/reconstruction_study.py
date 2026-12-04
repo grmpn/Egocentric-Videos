@@ -32,6 +32,7 @@ def score_reconstruction_study(settings, output):
     directory = output/'a5'
     queue = json.loads((directory/'queue.json').read_text())
     sequences = queue['sequences']
+    trials = {(trial['method'], trial['sequence_id']):trial for trial in queue.get('trials', [])}
     per_clip = []
     for sequence in sequences:
         reference = load_trajectory(output/'reference'/sequence/'reference.npz', require_gravity=False)
@@ -62,7 +63,11 @@ def score_reconstruction_study(settings, output):
                     row.update(score_detections(data['output'], gt, iou_threshold=settings['match_iou']))
                     row.update(score_tracks(data['output'], gt, iou_threshold=settings['match_iou']))
                 run = runs[method]
-                row.update(total_wall_s=run['total_wall_s'], end_to_end_fps=run['end_to_end_fps'],
+                process_wall_s = trials.get((method, sequence), {}).get('process_wall_s')
+                total_wall_s = run['total_wall_s'] if process_wall_s is None else process_wall_s
+                row.update(total_wall_s=total_wall_s, pipeline_wall_s=run['total_wall_s'],
+                           end_to_end_fps=settings['frame_count']/total_wall_s,
+                           wall_time_scope='full process' if process_wall_s is not None else 'reported pipeline only',
                            common_completed_methods=len(predictions))
                 for component in run['components']:
                     row[component['name']+'_wall_s'] = component['wall_time_s']

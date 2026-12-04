@@ -239,7 +239,7 @@ def summarize_performance_study(settings, output):
     return choice
 
 
-def run_alternative_study(settings, settings_path, output, project_root):
+def run_alternative_study(settings, settings_path, output, project_root, *, resume=False):
     """A2 uses the finalized A1 raw detections; new detectors run sequentially."""
     from egocentric_pipeline.tracking.alternative_detectors import handflow_selection
 
@@ -248,9 +248,39 @@ def run_alternative_study(settings, settings_path, output, project_root):
     if json.loads((output/'a1/queue.json').read_text())['status'] not in ('completed', 'completed_with_failures'):
         raise ValueError('A2 requires a terminal A1 queue and its verified selection')
     directory = output/'a2'
-    directory.mkdir(parents=True, exist_ok=False)
-    queue = dict(status='running', started_at=datetime.now(timezone.utc).isoformat(), trials=[], wilor=selection)
-    write_json(directory/'queue.json', queue)
+    if resume:
+        queue = json.loads((directory/'queue.json').read_text())
+        if queue['status'] != 'running' or queue['wilor'] != selection:
+            raise ValueError('Resume requires an interrupted A2 queue with the same A1 selection')
+        # Caller must first verify that the original process is no longer alive.
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        archive = directory/'interrupted'/stamp
+        archive.mkdir(parents=True)
+        write_json(archive/'queue.json', queue)
+        for trial in queue['trials']:
+            destination = directory/trial['configuration']/trial['sequence_id']
+            if trial['status'] == 'completed':
+                receipt = json.loads((destination/'run.json').read_text())
+                if receipt['status'] != 'completed' or not (destination/'detections.npz').is_file():
+                    raise ValueError(f'Completed A2 trial has incomplete evidence: {destination}')
+            elif trial['status'] == 'running':
+                retained = archive/trial['configuration']/trial['sequence_id']
+                retained.parent.mkdir(parents=True, exist_ok=True)
+                if destination.exists():
+                    destination.rename(retained)
+                if trial.get('log') and Path(trial['log']).exists():
+                    Path(trial['log']).rename(archive/Path(trial['log']).name)
+            else:
+                raise ValueError('Resume handles interruption only; inspect failed trials separately')
+        queue['trials'] = [trial for trial in queue['trials'] if trial['status'] == 'completed']
+        queue.setdefault('resumptions', []).append(dict(resumed_at=datetime.now(timezone.utc).isoformat(),
+                                                       interrupted_evidence=str(archive)))
+        write_json(directory/'queue.json', queue, overwrite=True)
+    else:
+        directory.mkdir(parents=True, exist_ok=False)
+        queue = dict(status='running', started_at=datetime.now(timezone.utc).isoformat(), trials=[], wilor=selection)
+        write_json(directory/'queue.json', queue)
+    completed = {(trial['sequence_id'], trial['configuration']) for trial in queue['trials']}
     for clip in settings['clips']:
         sequence = clip['sequence_id']
         source = output/'a1'/selection['configuration']/sequence
@@ -258,6 +288,8 @@ def run_alternative_study(settings, settings_path, output, project_root):
         with np.load(source/'detections.npz') as data:
             raw = data['raw']
         for method in ('wilor', 'handflow'):
+            if (sequence, method) in completed:
+                continue
             destination = directory/method/sequence
             destination.mkdir(parents=True)
             tick = time.perf_counter()
@@ -276,7 +308,10 @@ def run_alternative_study(settings, settings_path, output, project_root):
             write_json(destination/'run.json', report)
             queue['trials'].append(dict(sequence_id=sequence, configuration=method, status='completed',
                                         source_run=str(source), postprocess_wall_s=elapsed))
+            write_json(directory/'queue.json', queue, overwrite=True)
         for method in ('100doh', 'egohos'):
+            if (sequence, method) in completed:
+                continue
             python = project_root/('.venv-egohos/bin/python' if method == 'egohos' else '.conda/envs/hawor/bin/python')
             log = directory/f'{sequence}-{method}.log'
             command = [str(python), str(project_root/'scripts/benchmark_detection.py'), 'alternative',
@@ -324,7 +359,7 @@ def summarize_alternative_study(settings, output):
     return rows
 
 
-def render_screening(settings, output, run_name):
+def render_screening(settings, output, run_name, *, kind='raw'):
     """Contact sheet at fixed first/middle/last frames, plus worst detected frame."""
     from PIL import Image, ImageDraw
     from egocentric_pipeline.tracking.detection_experiment import decode_video
@@ -334,7 +369,7 @@ def render_screening(settings, output, run_name):
         sequence = clip['sequence_id']
         directory = output / run_name / sequence
         with np.load(directory / 'detections.npz') as data, np.load(output / 'reference' / sequence / 'detection_reference.npz') as ref:
-            predictions = data['raw']
+            predictions = data[kind]
             per_frame = []
             for frame in range(settings['frame_count']):
                 current = predictions[predictions[:, 0] == frame].copy()
@@ -342,7 +377,15 @@ def render_screening(settings, output, run_name):
                 subset = {key: ref[key][frame:frame+1] for key in ('boxes_xyxy', 'valid', 'geometric_valid')}
                 per_frame.append(score_detections(current, subset)['side_f1'] or 0)
             indices = [0, settings['frame_count']//2, settings['frame_count']-1, int(np.argmin(per_frame))]
-            frames = decode_video(json.loads((directory / 'run.json').read_text())['video'], settings['frame_count'])
+            image_directory = output/'inputs'/sequence/'images'
+            if image_directory.exists():
+                import cv2
+                files = sorted(image_directory.glob('*.jpg'))
+                frames = [cv2.imread(str(path)) for path in files]
+                if len(frames) != settings['frame_count'] or any(frame is None for frame in frames):
+                    raise ValueError('Review needs the complete matched RGB sequence')
+            else:
+                frames = decode_video(json.loads((directory / 'run.json').read_text())['video'], settings['frame_count'])
             sheet = Image.new('RGB', (1024, 1080))
             for panel, frame in enumerate(indices):
                 image = Image.fromarray(frames[frame][..., ::-1]).resize((512, 512))
@@ -355,8 +398,9 @@ def render_screening(settings, output, run_name):
                 for row in predictions[predictions[:, 0] == frame]:
                     box = row[1:5]/2
                     draw.rectangle(box.tolist(), outline='magenta', width=2)
-                    draw.text((box[0], box[1]+12), f'{"L" if row[6] == 0 else "R"} {row[5]:.2f}', fill='magenta')
+                    identity = f' id={int(row[7])}' if kind != 'raw' and row[7] >= 0 else ''
+                    draw.text((box[0], box[1]+12), f'{"L" if row[6] == 0 else "R"} {row[5]:.2f}{identity}', fill='magenta')
                 x, y = panel % 2 * 512, panel // 2 * 540
                 sheet.paste(image, (x, y+28))
-                ImageDraw.Draw(sheet).text((x+5, y+5), f'{sequence} frame {frame}; side F1 {per_frame[frame]:.3f}', fill='white')
-            sheet.save(directory / 'review.jpg')
+                ImageDraw.Draw(sheet).text((x+5, y+5), f'{sequence} {kind} frame {frame}; side F1 {per_frame[frame]:.3f}', fill='white')
+            sheet.save(directory / ('review.jpg' if kind == 'raw' else f'review-{kind}.jpg'))

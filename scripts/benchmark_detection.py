@@ -18,6 +18,8 @@ def main():
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
     parser.add_argument('--run-name', default='screen-b8')
+    parser.add_argument('--detection-kind', choices=['raw', 'output', 'tracks'], default='raw', help='Observation set for visual review')
+    parser.add_argument('--resume', action='store_true', help='Resume interrupted A2 only after confirming its original process has stopped')
     parser.add_argument('--sequence')
     parser.add_argument('--mode', choices=['memory', 'native', 'separate'], default='memory')
     parser.add_argument('--native-pixels', action='store_true', help='Use matched HaWoR JPEG images for A1')
@@ -32,6 +34,8 @@ def main():
     parser.add_argument('--tracker', choices=['native', 'highest', 'iou', 'bytetrack', 'botsort', 'tracktrack'],
                         help='Run this selected tracker bidirectionally; omit for the six forward comparisons')
     args = parser.parse_args()
+    if args.resume and args.stage != 'a2':
+        parser.error('--resume is supported only for interrupted A2 queues')
     complete_settings = settings = json.loads(args.settings.read_text())
     if args.sequence:
         settings = {**settings, 'clips':[c for c in settings['clips'] if c['sequence_id'] == args.sequence]}
@@ -102,7 +106,7 @@ def main():
             parser.error('A2 comparison requires the complete frozen collection')
         from egocentric_pipeline.evaluation.detection_study import run_alternative_study, summarize_alternative_study
         if args.stage == 'a2':
-            run_alternative_study(settings, args.settings, args.output, ROOT)
+            run_alternative_study(settings, args.settings, args.output, ROOT, resume=args.resume)
         else:
             summarize_alternative_study(settings, args.output)
     elif args.stage == 'a1-report':
@@ -150,7 +154,7 @@ def main():
         print(f'{len(rows)} score rows: {args.output / args.run_name / "metrics.csv"}')
     else:
         from egocentric_pipeline.evaluation.detection_study import render_screening
-        render_screening(settings, args.output, args.run_name)
+        render_screening(settings, args.output, args.run_name, kind=args.detection_kind)
 
 
 if __name__ == '__main__':

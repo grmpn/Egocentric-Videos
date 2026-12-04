@@ -367,7 +367,11 @@ contact/object cascade; final A2 uses only its hand model.
 The fresh twenty-clip A2 queue starts after these checks, using the selected A1
 batch-64 raw detections and measured HandFlow veto, plus sequential fresh 100DoH
 and EgoHOS inference. Follow `logs/a2-queue.log`, `a2/queue.json` and the live
-process handle. No A2 aggregate recommendation has been made.
+process handle. The first process stopped without a recoverable exit code or
+traceback after 51 completed entries. Host process/GPU inspection confirmed it
+was no longer alive. Explicit `a2 --resume` preserves completed measurements and
+archives partial output/log/queue evidence under `a2/interrupted/`; follow the
+remaining trials in `logs/a2-resume.log`. No A2 aggregate recommendation yet.
 
 
 B1 collection orchestration is prepared (not executed). It waits for terminal A5
@@ -385,3 +389,11 @@ camera translation and rotation, plus paired ATE differences from native masks.
 Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
 including cost deduplication, exact mask support and failed-run denominators.
 The new cached-hand object cascade and full B1 GPU queue still need execution.
+
+A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
+including interpreter/import startup. Internal pipeline timing remains separately
+reported; mask preparation is charged as documented above. Fifteen focused checks
+pass in `logs/resume-and-timing-tests-final.log`, covering A2 interruption recovery,
+report timing, mask dependencies and reconstruction boundaries. Detection review
+supports raw, output and track observations on the matched JPEG pixels; track IDs
+are labeled. `a1/memory-b64/clip-003163/review-output.jpg` was visually inspected.

@@ -80,7 +80,7 @@ def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, imag
     report = dict(status='running', video=str(Path(video).resolve()), mode=mode, batch_size=batch_size,
                   ultralytics=ultralytics.__version__, torch=torch.__version__, settings=settings)
     report['timing_note'] = ('Native/separate detection time includes per-frame JPEG reads; memory decode is upfront. '
-                            'Inference includes sequential association; loading/warmup and extraction are separate. '
+                            'With native_association=True, inference includes sequential association; loading/warmup and extraction are separate. '
                             'Total wall excludes interpreter/import startup, recorded by the A1 queue.')
     try:
         if not torch.cuda.is_available():
@@ -114,7 +114,7 @@ def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, imag
         torch.cuda.synchronize()
         report['warmup_s'] = time.perf_counter() - timer
         report['model_task'] = model.predictor.args.task
-        report['resolved_tracker'] = YAML.load(check_yaml(model.predictor.args.tracker)) if files else None
+        report['resolved_tracker'] = YAML.load(check_yaml(model.predictor.args.tracker)) if files and native_association else None
         raw_rows, output_rows, latencies = [], [], []
         offset = 0
         def capture(predictor):
@@ -194,7 +194,7 @@ def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, imag
                       peak_allocated_bytes=torch.cuda.max_memory_allocated(),
                       peak_reserved_bytes=torch.cuda.max_memory_reserved(),
                       effective_image_size=model.predictor.imgsz,
-                      tracker=str(model.predictor.args.tracker) if files else None)
+                      tracker=str(model.predictor.args.tracker) if files and native_association else None)
     except BaseException as error:
         report.update(status='failed', failure=f'{type(error).__name__}: {error}')
         raise

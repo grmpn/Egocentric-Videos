@@ -149,6 +149,8 @@ def motion_groups(motion):
 def score_masking_study(settings, study):
     study = Path(study)
     directory = study/'b1'
+    queue = json.loads((directory/'queue.json').read_text()) if (directory/'queue.json').exists() else {}
+    trials = {(trial['configuration'], trial['sequence_id']):trial for trial in queue.get('trials', [])}
     motion = {c['sequence_id']:json.loads((study/'reference'/c['sequence_id']/'input.json').read_text())['camera_motion'] for c in settings['clips']}
     groups, thresholds = motion_groups(motion)
     records = []
@@ -161,8 +163,11 @@ def score_masking_study(settings, study):
             row = dict(sequence_id=sequence, method=method, status=run['status'], **motion[sequence])
             if run['status'] == 'completed':
                 metrics = json.loads((trial/'metrics.json').read_text())
+                process_wall_s = trials.get((method, sequence), {}).get('process_wall_s')
                 row.update(coverage=metrics['coverage'], metric_scale=run['metric_scale'], slam_fps=run['slam_fps'],
-                    droid_inference_s=run['droid_inference_s'], total_wall_s=run['total_wall_s'],
+                    droid_inference_s=run['droid_inference_s'], slam_trial_wall_s=run['total_wall_s'],
+                    total_wall_s=run['total_wall_s'] if process_wall_s is None else process_wall_s,
+                    wall_time_scope='full process' if process_wall_s is not None else 'reported SLAM trial only',
                     mask_area_fraction=run['mask_area_fraction'],
                     mask_preparation_s=preparation['methods'][method]['pipeline_mask_preparation_s'])
                 if row['mask_preparation_s'] is not None:

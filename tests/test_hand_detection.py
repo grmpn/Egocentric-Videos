@@ -98,6 +98,53 @@ def test_a1_report_refuses_selection_while_queue_runs(tmp_path):
     assert not (tmp_path/'a1/best_wilor.json').exists()
 
 
+def test_a2_resume_preserves_completed_runs_and_interrupted_evidence(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from egocentric_pipeline.evaluation import detection_study as study
+    from egocentric_pipeline.run_metadata import write_json
+
+    selection = dict(configuration='memory-b64')
+    write_json(tmp_path/'a1/best_wilor.json', selection)
+    write_json(tmp_path/'a1/queue.json', dict(status='completed'))
+    source = tmp_path/'a1/memory-b64/clip-test'
+    write_json(source/'run.json', dict(status='completed'))
+    np.savez(source/'detections.npz', raw=np.empty((0, 8)))
+    trials = []
+    for method in ('wilor', 'handflow', '100doh', 'egohos'):
+        destination = tmp_path/'a2'/method/'clip-test'
+        destination.mkdir(parents=True)
+        trial = dict(sequence_id='clip-test', configuration=method, status='completed')
+        if method == 'egohos':
+            (destination/'partial.txt').write_text('interrupted model load')
+            log = tmp_path/'a2/clip-test-egohos.log'
+            log.write_text('original stderr')
+            trial.update(status='running', log=str(log))
+        else:
+            write_json(destination/'run.json', dict(status='completed'))
+            np.savez(destination/'detections.npz', raw=np.empty((0, 8)))
+        trials.append(trial)
+    completed_path = tmp_path/'a2/100doh/clip-test/detections.npz'
+    completed_bytes = completed_path.read_bytes()
+    write_json(tmp_path/'a2/queue.json', dict(status='running', trials=trials, wilor=selection))
+    commands = []
+    def execute(command, **kwargs):
+        commands.append(command)
+        assert not (tmp_path/'a2/egohos/clip-test').exists()
+        return subprocess.CompletedProcess(command, 0)
+    monkeypatch.setattr(subprocess, 'run', execute)
+    monkeypatch.setattr(study, 'summarize_alternative_study', lambda *args: None)
+    study.run_alternative_study(dict(clips=[dict(sequence_id='clip-test')]), tmp_path/'settings.json',
+                                tmp_path, tmp_path, resume=True)
+    queue = json.loads((tmp_path/'a2/queue.json').read_text())
+    assert len(commands) == 1 and commands[0][-1] == 'egohos'
+    assert queue['status'] == 'completed' and len(queue['trials']) == 4
+    archive = next((tmp_path/'a2/interrupted').iterdir())
+    assert (archive/'egohos/clip-test/partial.txt').read_text() == 'interrupted model load'
+    assert (archive/'clip-test-egohos.log').read_text() == 'original stderr'
+    assert completed_path.read_bytes() == completed_bytes
+
+
 def test_segmentation_boxes_preserve_sides_extents_and_component_confidence():
     from egocentric_pipeline.tracking.alternative_detectors import segmentation_boxes
 

@@ -58,6 +58,8 @@ def test_mask_preparation_does_not_double_charge_required_hand_segmentation(tmp_
 
 def test_motion_strata_and_collection_summary_retain_failures(tmp_path):
     motion = {str(i):dict(max_translation_from_start_m=float(i), max_rotation_from_start_deg=float(3-i)) for i in range(4)}
+    write(tmp_path/'b1/queue.json', dict(trials=[dict(configuration=method, sequence_id=sequence, process_wall_s=12.5)
+        for sequence in motion for method in MASK_METHODS]))
     groups, thresholds = motion_groups(motion)
     assert thresholds['max_translation_from_start_m'] == 1.5
     assert 'translation-low' in groups['0'] and 'rotation-high' in groups['0']
@@ -77,5 +79,6 @@ def test_motion_strata_and_collection_summary_retain_failures(tmp_path):
     assert len(report['per_clip']) == 40
     boxes = next(row for row in report['summaries'] if row['group'] == 'all' and row['method'] == 'boxes')
     assert boxes['completed_clips'] == 3 and boxes['expected_clips'] == 4
+    assert boxes['total_wall_s_mean'] == 12.5 and boxes['derived_mask_plus_slam_wall_s_mean'] == 14.5
     assert report['paired_ate_difference_m']['boxes']['se3']['clips'] == 3
     assert report['paired_ate_difference_m']['boxes']['se3']['mean'] == -.5
