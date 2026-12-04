@@ -1,7 +1,7 @@
 # HOT3D detection, tracking and SLAM masking evidence
 
 The [approved plan](../plans/detection-tracking-slam-study.md) owns A1–A5 and B1.
-This page records an **incomplete study**, starting 2026-12-04. Production defaults
+A1–A5 are complete; **B1 is running** as of 2026-12-04. Production defaults
 and the separately paused reconstruction-method comparison remain unchanged.
 
 ## Inputs and scoring
@@ -288,8 +288,7 @@ geometry exporter is reused. Every trial starts with fresh native JPEG extractio
 all branches exclude the same already-prepared RGB rectification. The GT branch
 alone reads reference boxes/sides. Detector loading/warmup, association, optional
 fresh EgoHOS, reconstruction and export are timed, with device-wide resource
-monitoring explicitly including other applications. Two pilots are verified below;
-the matched collection is running.
+monitoring explicitly including other applications. Two pilots and all thirty matched collection trials are verified below.
 The five-clip queue expands by three worst-screened remaining clips if optimized
 or refined wrist-error paired bootstrap intervals include zero or fewer than five
 pairs complete, or a failed full trial prevents the complete comparison. Intervals
@@ -327,8 +326,8 @@ and permits quarter-frame jitter while rejecting missing/duplicate-frame gaps.
 No B1 SLAM result or mask recommendation is available yet.
 
 
-B1 collection orchestration is prepared (not executed). It waits for terminal A5
-and a reviewed practical selection in `a5/best_reconstruction.json`; GT cannot
+B1 collection is running after terminal A5 and its reviewed optimized selection
+in `a5/best_reconstruction.json`; GT cannot
 become the predicted-box source. It reuses A2 hand masks for fresh EgoHOS contact/
 object inference, and completed A5 native masks where available. Remaining native
 masks use A1 native detections and the unchanged HaWoR hand estimator. Required
@@ -346,7 +345,8 @@ rotation, yielding ten clips in each high/low group. The reviewed
 all masking results; “low” is relative to this collection.
 Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
 including cost deduplication, exact mask support and failed-run denominators.
-The new cached-hand object cascade and full B1 GPU queue still need execution.
+The first cached-hand object cascade and fresh native-mask GPU paths are being
+checked as preparation completes; no B1 SLAM result is available yet.
 
 A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
 including interpreter/import startup. Internal pipeline timing remains separately
@@ -359,7 +359,7 @@ are labeled. `a1/memory-b64/clip-003163/review-output.jpg` was visually inspecte
 The existing wrist plot supports explicit first-second SE(3) labels without gravity
 or scale fitting; its exact-GT check was rendered and inspected (`logs/se3-plot-check.png`).
 HuRo/ego2robot adapters also accepted two real clip inputs and satisfied the native
-track boundary (`logs/published-refinement-real-input-check.log`); the A5 collection result remains pending.
+track boundary (`logs/published-refinement-real-input-check.log`); the completed A5 result is below.
 
 
 ## A1 completed result
@@ -485,70 +485,93 @@ returns .9040. The added candidate does not change selection. See
 [all means/medians](../../../outputs/detection-study/a4/comparison.csv),
 [selected settings](../../../outputs/detection-study/a4/best_refinement.json) and
 `logs/a4-observation-audit.log`. The A5 optimized and refined branches consequently
-use the same selected detector/association settings; both requested branches will run.
+use the same selected detector/association settings; both requested branches were executed.
 
 
-## A5 pilots and collection
+## A5 completed result
 
-Native and optimized full-reconstruction pilots on clip 002772 both exited zero.
-Every stage, the 150-frame source timestamp mapping and scale-one first-second
-SE(3) fit passed validation. Optimized detections match the selected A3 observations.
-Both world trajectory plots and first/middle/last RGB joint overlays were inspected.
+All **30/30 final trials** completed across five clips. Select **in-memory WiLoR
+batch 64 + highest-confidence detection per side + no identity refinement**.
+The optimized paired mean wrist-error difference from native is −47.236 mm, with
+a descriptive 95% bootstrap interval [−105.299, −5.198] mm. Both optimized/refined
+intervals exclude zero, satisfying the declared five-clip stopping rule; no extra
+clips were required. This remains a selected development comparison, not held-out
+validation. Other applications shared the GPU.
 
-| Pilot | Mean-hand wrist error | Internal pipeline wall | Internal pipeline FPS |
-| --- | ---: | ---: | ---: |
-| Native | 181.82 mm | 147.68 s | 1.016 |
-| Optimized | 24.62 mm | 117.11 s | 1.281 |
+Values below are **clip means / medians**, with equal hand weighting and six-way
+common metric support. Full-process wall time starts from prepared rectified RGB;
+shared rectification, scoring and visualization are excluded for every method.
 
-The native left-hand infiller has a large visible excursion; this is absent in the
-optimized pilot. These are **single-clip pilot observations**, excluded from final
-collection timing. Collection summaries will include full subprocess wall time.
-Evidence: `logs/a5-{native,optimized}-pilot-validation.log`,
-`a5-pilot-optimized/clip-002772/trajectory-review.png`, and
-`a5-pilot-{native,optimized}-overlays.png`.
+| Configuration | Wrist error, mm | 2 s wrist RPE, mm | Full wall, s | End-to-end FPS |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 69.57 / 49.56 | 102.95 / 73.14 | 152.79 / 156.29 | .983 / .960 |
+| Optimized | **22.34 / 24.21** | **35.40 / 31.91** | 126.35 / 125.85 | 1.189 / 1.192 |
+| Refined (same algorithm) | 23.23 / 24.54 | 35.80 / 31.82 | 126.44 / 126.01 | 1.188 / 1.190 |
+| HuRo | 33.25 / 32.32 | 47.47 / 46.61 | 160.23 / 162.11 | .940 / .925 |
+| ego2robot | 31.16 / 27.54 | 54.48 / 32.50 | 123.46 / 125.71 | 1.217 / 1.193 |
+| GT boxes/sides | 30.92 / 28.23 | 37.56 / 33.26 | 122.15 / 120.86 | 1.230 / 1.241 |
 
-The six-way matched A5 collection is now running in a managed terminal session;
-its first native trial started at 2026-12-04T22:01:23Z. Follow
-`logs/a5-managed-queue.log`, `a5/queue.json` and per-trial logs. A separate-session
-launch ended before creating any trial and is retained under
-`setup-attempts/a5-detached-start/`; it contributed no measurements. No collection
-recommendation or B1 masking result is available yet.
+Optimized reduces mean wrist error **67.9%** and mean wall time **17.3%**, raising
+mean end-to-end throughput **20.9%**. Total measured wall across five clips is
+763.97 s native versus 631.73 s optimized. Ego2robot saves only 2.3% additional
+wall time while increasing wrist error; HuRo is slower and less accurate here.
+GT boxes are an input oracle, not a guarantee of best downstream reconstruction.
 
+On these same five clips, native → optimized side F1 is .8944/.8588 → .9305/.9362;
+IDF1 is .8565/.8577 → .9305/.9362. Mean/median warm detector FPS is 4.580/4.584 →
+117.081/117.621. Measured association FPS is 53.27/52.88 → 1309.19/1273.16;
+these A5 measurements include the optimized branch's first association imports,
+whereas A3 reports cached warm CPU association. Separate image loading, complete
+stage costs and FPS remain in the full tables.
 
-The first HuRo collection attempt failed before reconstruction because 100DoH and
-HaWoR both use a top-level Python `lib` package. The adapter now runs 100DoH in a
-separate process on the trial's fresh JPEGs, retaining all startup time. Real HuRo
-refinement followed by HaWoR imports passes (`logs/huro-reconstruction-import-isolation.log`);
-the next full HuRo trial (003108) completed successfully in 162.109 s. Its 150-frame
-time mapping and detection boundary passed; inspected RGB/trajectory figures show
-plausible geometry, with a 16.961 mm mean-hand wrist error on this clip. The original failed
-clip-002772 attempt is preserved and must be retried after the live queue completes,
-before final A5 selection or B1. Other method trials continue independently.
+Mean completeness stays 99.8%; direct coverage rises 82.13% → 89.93%, and infilled
+coverage falls 17.67% → 9.87%. Mean/median finger PA error improves 7.183/7.285 →
+6.240/6.389 mm. The GT-camera diagnostic improves 55.99 → 20.43 mm, while the
+GT-hand/estimated-camera diagnostic stays approximately 4.78 mm. Together with
+visible native infiller excursions, this is consistent with predominantly
+hand-reconstruction gains on this collection; it is not an isolated causal test.
 
+Optimized/refined detections match exactly on all five clips because A4 selected
+no refinement. Their reconstruction differences are repeat variation, reaching
+4.60 mm in mean wrist error on clip 002416. Camera trajectory and metric scale
+also differ there; the exact internal cause was not isolated. Do not interpret
+these rows as evidence for an extra refinement algorithm.
+
+The first HuRo attempt hit a Python package-name collision between 100DoH and
+HaWoR. Running 100DoH in a separate process repaired it without changing detection
+rules. Its failed output/log and prior queue are preserved under
+`a5/attempts/20261204T231002447847Z`; the successful retry took 142.09 s. All 29
+original successful receipts/timings remain exactly unchanged. Native/optimized
+pilot evidence is retained under `a5-pilot-*` and excluded from collection timing.
+
+The final audit verifies every frame/time mapping, native observation boundary,
+initial SE(3) fit at scale 1, six-method support and full-process timing. HaWoR
+source remains clean at `66c7d4108d58a716deccd192cb7645170cdc7bd7`. The existing
+hand RPE timestamp tolerance is preserved; timing-only support is nonempty at all
+requested intervals on all twenty references. Per-hand support remains in each
+metric receipt. Representative first/middle/last overlays and world/error plots
+were inspected on clips 002772, 003108 and 003263, including the repaired HuRo run.
+
+Local evidence:
+
+- [Selection](../../../outputs/detection-study/a5/best_reconstruction.json),
+  [full comparison](../../../outputs/detection-study/a5/comparison.json),
+  [means/medians CSV](../../../outputs/detection-study/a5/comparison.csv),
+  [per-clip CSV](../../../outputs/detection-study/a5/per-clip.csv).
+- [Aggregate figure](../../../outputs/detection-study/a5/comparison-overview.png),
+  [all-six first-clip trajectories](../../../outputs/detection-study/a5/clip-002772-complete-review.png),
+  [higher-motion error curves](../../../outputs/detection-study/a5/clip-003263-errors.png).
+- `logs/a5-final-audit.log`, `logs/a5-selection.log`,
+  `logs/a5-fifth-clip-repeat-diagnostic.log`, and
+  `logs/hand-rpe-timestamp-support-audit.log`.
+
+## Queue recovery and review outputs
 
 A5 and B1 support explicit `--resume` after confirming that the original queue
 and all its children have stopped. Successful receipts/timings are retained;
 incomplete or failed folders, logs and the prior queue are archived under
 `attempts/<UTC stamp>` before retry. Seven focused checks pass in
-`logs/queue-recovery-tests.log`, including A5 retry and B1 preparation recovery
-without repeating completed model work. Completed queues use the report commands.
-A5 tables include RGB-frame stage FPS and combined association/refinement cost,
-so published rules are counted even when they do not expose a separate tracker.
-
-First-clip ego2robot and GT-box overlays and the native/optimized/ego2robot/GT
-trajectory comparison were inspected (`a5/clip-002772-review.png`). Native has
-a large left-wrist excursion; these partial results are not collection averages.
-HuRo evidence is `logs/a5-huro-first-success-validation-final.log`,
-`a5/huro-overlays.png` and `a5/huro/clip-003108/trajectory-review.png`. An initial
-review invocation passed the wrong plot argument type and failed; the corrected
-invocation succeeded without changing reconstruction outputs.
-
-
-The existing hand RPE timestamp tolerance is preserved. A timing-only audit on
-all twenty complete references retains 128–135 half-second, 83–90 two-second
-and 29–30 four-second pairs before hand-validity filtering; none is empty
-(`logs/hand-rpe-timestamp-support-audit.log`). Actual per-hand support remains in
-the metric receipts. On the first two completed clips, optimized/refined input
-detections are exactly equal and mean wrist errors differ by <0.06 mm
-(`logs/a5-optimized-refined-parity-first-two.log`); these are repeats of the same
-selected algorithm, not evidence of an additional identity-refinement gain.
+`logs/queue-recovery-tests.log`; actual A5 recovery also passed. Completed queues
+use the report commands. Explicit overlay destinations preserve earlier reviewed
+figures, verified by the A5 audit. Full tables count published association and
+refinement rules even when they expose no separate tracker.

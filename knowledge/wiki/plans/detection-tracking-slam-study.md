@@ -67,5 +67,5 @@ under `outputs/detection-study/`, update wiki/status/log and commit verified wor
 ## Open decisions
 
 The user identified [ego2robot_blog](https://github.com/www-Ye/ego2robot_blog)
-as the A5 source. Released segmentation label semantics must be checked before
-claiming a separate forearm mask.
+as the A5 source. Released EgoHOS hand labels include forearms; the hand-only
+variant is the explicit box-clipped proxy documented in the [mask contracts](../experiments/detection-tracking-slam-study.md#b1-mask-and-metric-contracts).

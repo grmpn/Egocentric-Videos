@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 
 
-def reference_overlays(clips, output_root, *, prediction_method=None, require_gravity=True):
-    """Project released GT joints into first/middle/last RGB frames of every clip."""
+def reference_overlays(clips, output_root, *, prediction_method=None, require_gravity=True, destination=None):
+    """Project first/middle/last frames; an explicit destination preserves earlier reviews."""
     import cv2
     import matplotlib
     matplotlib.use("Agg")
@@ -55,7 +55,8 @@ def reference_overlays(clips, output_root, *, prediction_method=None, require_gr
         title += f"\n{prediction_method} prediction · left yellow / right orange · dashed"
     fig.suptitle(title)
     fig.tight_layout()
-    destination = output_root / ("reference-overlays.png" if prediction_method is None else f"{prediction_method}-overlays.png")
+    destination = (output_root / ("reference-overlays.png" if prediction_method is None else f"{prediction_method}-overlays.png")
+                   if destination is None else Path(destination))
     fig.savefig(destination, dpi=140)
     plt.close(fig)
     return destination
