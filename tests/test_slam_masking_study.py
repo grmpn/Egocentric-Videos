@@ -82,3 +82,40 @@ def test_motion_strata_and_collection_summary_retain_failures(tmp_path):
     assert boxes['total_wall_s_mean'] == 12.5 and boxes['derived_mask_plus_slam_wall_s_mean'] == 14.5
     assert report['paired_ate_difference_m']['boxes']['se3']['clips'] == 3
     assert report['paired_ate_difference_m']['boxes']['se3']['mean'] == -.5
+
+
+def test_masking_resume_recovers_preparation_without_repeating_completed_models(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from egocentric_pipeline.evaluation import slam_masking_study as study
+
+    choice = dict(method='optimized', rationale='reviewed')
+    write(tmp_path/'a5/queue.json', dict(status='completed'))
+    write(tmp_path/'a5/best_reconstruction.json', choice)
+    directory = tmp_path/'b1'
+    write(directory/'egohos-objects/clip/run.json', dict(status='completed', marker='preserve'))
+    write(directory/'native-masks/clip/run.json', dict(status='failed'))
+    records = [dict(sequence_id='clip', configuration=label, status=status, returncode=code)
+               for label, status, code in [('object-masks', 'completed', 0), ('native-masks', 'failed', 1)]]
+    write(directory/'queue.json', dict(status='preparation_failed', detector=choice, preparation=records, trials=[]))
+    calls = []
+    def execute(command, **kwargs):
+        calls.append(command)
+        stage = command[2]
+        if stage in ('native-masks', 'mask-inputs'):
+            destination = directory/('native-masks' if stage == 'native-masks' else 'masks')/'clip'
+        else:
+            destination = directory/command[command.index('--mask')+1]/'clip'
+        assert not destination.exists()
+        write(destination/'run.json', dict(status='completed'))
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(study.subprocess, 'run', execute)
+    monkeypatch.setattr(study, 'score_masking_study', lambda *args: 'scored')
+    result = study.run_masking_study(dict(clips=[dict(sequence_id='clip')]), tmp_path/'settings.json',
+                                    tmp_path, tmp_path, resume=True)
+    assert result == 'scored' and len(calls) == 12
+    assert all(command[2] != 'alternative' for command in calls)
+    queue = json.loads((directory/'queue.json').read_text())
+    assert queue['status'] == 'completed' and len(queue['preparation']) == 3 and len(queue['trials']) == 10
+    assert json.loads((directory/'egohos-objects/clip/run.json').read_text())['marker'] == 'preserve'
+    archive = next((directory/'attempts').iterdir())
+    assert json.loads((archive/'native-masks/clip/run.json').read_text())['status'] == 'failed'

@@ -11,7 +11,7 @@ import numpy as np
 
 from egocentric_pipeline.run_metadata import utc_now, write_json
 from egocentric_pipeline.evaluation.slam_masks import MASK_METHODS, box_masks, compose_mask
-from egocentric_pipeline.evaluation.reconstruction_study import paired_interval
+from egocentric_pipeline.evaluation.reconstruction_study import paired_interval, resume_study
 
 
 def selected_mask_detections(settings, study, sequence, method):
@@ -214,7 +214,7 @@ def score_masking_study(settings, study):
     return result
 
 
-def run_masking_study(settings, settings_path, study, root):
+def run_masking_study(settings, settings_path, study, root, *, resume=False):
     """Complete mask dependencies, then run all ten methods in rotated clip order."""
     root, study = Path(root).resolve(), Path(study).resolve()
     if json.loads((study/'a5/queue.json').read_text())['status'] not in ('completed', 'completed_with_failures'):
@@ -224,15 +224,27 @@ def run_masking_study(settings, settings_path, study, root):
     if detector not in ('native', 'optimized', 'refined', 'huro', 'ego2robot'):
         raise ValueError('B1 needs the reviewed practical A5 selection; GT remains an oracle')
     directory = study/'b1'
-    directory.mkdir(parents=True, exist_ok=False)
-    queue = dict(status='preparing', started_at=utc_now(), detector=choice, preparation=[], trials=[])
-    write_json(directory/'queue.json', queue)
+    if resume:
+        queue = json.loads((directory/'queue.json').read_text())
+        if queue['detector'] != choice:
+            raise ValueError('Resume requires the original reviewed A5 configuration')
+        resume_study(directory, queue, {
+            'preparation':{'object-masks':'egohos-objects', 'native-masks':'native-masks', 'mask-inputs':'masks'},
+            'trials':{method:method for method in MASK_METHODS}})
+        queue['status'] = 'preparing'
+    else:
+        directory.mkdir(parents=True, exist_ok=False)
+        queue = dict(status='preparing', started_at=utc_now(), detector=choice, preparation=[], trials=[])
+    write_json(directory/'queue.json', queue, overwrite=resume)
     environment = os.environ.copy()
     environment['PYTHONUNBUFFERED'] = '1'
     environment['YOLO_CONFIG_DIR'] = str(directory/'ultralytics-settings')
     if Path('/usr/lib/wsl/lib').is_dir():
         environment['LD_LIBRARY_PATH'] = '/usr/lib/wsl/lib:'+environment.get('LD_LIBRARY_PATH', '')
     def execute(stage, sequence, python, arguments, records, label):
+        if any(row['sequence_id'] == sequence and row['configuration'] == label and row['status'] == 'completed'
+               for row in records):
+            return 0
         log = directory/f'{sequence}-{label}.log'
         row = dict(sequence_id=sequence, configuration=label, status='running', started_at=utc_now(), log=str(log))
         records.append(row)

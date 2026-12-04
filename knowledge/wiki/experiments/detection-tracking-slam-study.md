@@ -292,7 +292,8 @@ monitoring explicitly including other applications. Two pilots are verified belo
 the matched collection is running.
 The five-clip queue expands by three worst-screened remaining clips if optimized
 or refined wrist-error paired bootstrap intervals include zero or fewer than five
-pairs complete. Intervals are descriptive on selected development clips.
+pairs complete, or a failed full trial prevents the complete comparison. Intervals
+are descriptive on selected development clips.
 
 The complete 6,000-PNG binary/shape/frame-count audit passed in
 `logs/oracle-mask-audit.json`, after replacing the interrupted audit's expensive
@@ -513,6 +514,26 @@ The first HuRo collection attempt failed before reconstruction because 100DoH an
 HaWoR both use a top-level Python `lib` package. The adapter now runs 100DoH in a
 separate process on the trial's fresh JPEGs, retaining all startup time. Real HuRo
 refinement followed by HaWoR imports passes (`logs/huro-reconstruction-import-isolation.log`);
-full GPU verification awaits the next scheduled HuRo trial. The original failed
+the next full HuRo trial (003108) completed successfully in 162.109 s. Its 150-frame
+time mapping and detection boundary passed; inspected RGB/trajectory figures show
+plausible geometry, with a 16.961 mm mean-hand wrist error on this clip. The original failed
 clip-002772 attempt is preserved and must be retried after the live queue completes,
 before final A5 selection or B1. Other method trials continue independently.
+
+
+A5 and B1 support explicit `--resume` after confirming that the original queue
+and all its children have stopped. Successful receipts/timings are retained;
+incomplete or failed folders, logs and the prior queue are archived under
+`attempts/<UTC stamp>` before retry. Seven focused checks pass in
+`logs/queue-recovery-tests.log`, including A5 retry and B1 preparation recovery
+without repeating completed model work. Completed queues use the report commands.
+A5 tables include RGB-frame stage FPS and combined association/refinement cost,
+so published rules are counted even when they do not expose a separate tracker.
+
+First-clip ego2robot and GT-box overlays and the native/optimized/ego2robot/GT
+trajectory comparison were inspected (`a5/clip-002772-review.png`). Native has
+a large left-wrist excursion; these partial results are not collection averages.
+HuRo evidence is `logs/a5-huro-first-success-validation-final.log`,
+`a5/huro-overlays.png` and `a5/huro/clip-003108/trajectory-review.png`. An initial
+review invocation passed the wrong plot argument type and failed; the corrected
+invocation succeeded without changing reconstruction outputs.

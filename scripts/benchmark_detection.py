@@ -19,7 +19,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
     parser.add_argument('--run-name', default='screen-b8')
     parser.add_argument('--detection-kind', choices=['raw', 'output', 'tracks'], default='raw', help='Observation set for visual review')
-    parser.add_argument('--resume', action='store_true', help='Resume interrupted A2 only after confirming its original process has stopped')
+    parser.add_argument('--resume', action='store_true', help='Resume A2/A5/B1 only after confirming the original queue and its children have stopped; A5/B1 retry failed trials')
     parser.add_argument('--sequence')
     parser.add_argument('--mode', choices=['memory', 'native', 'separate'], default='memory')
     parser.add_argument('--native-pixels', action='store_true', help='Use matched HaWoR JPEG images for A1')
@@ -35,8 +35,8 @@ def main():
     parser.add_argument('--tracker', choices=['native', 'highest', 'iou', 'bytetrack', 'botsort', 'tracktrack'],
                         help='Run this selected tracker bidirectionally; omit for the six forward comparisons')
     args = parser.parse_args()
-    if args.resume and args.stage != 'a2':
-        parser.error('--resume is supported only for interrupted A2 queues')
+    if args.resume and args.stage not in ('a2', 'a5', 'b1'):
+        parser.error('--resume requires A2, A5 or B1')
     if args.image_directory and (args.stage != 'alternative' or not args.sequence):
         parser.error('--image-directory requires one alternative-detector sequence')
     complete_settings = settings = json.loads(args.settings.read_text())
@@ -49,7 +49,7 @@ def main():
             parser.error('B1 requires the complete frozen collection')
         from egocentric_pipeline.evaluation.slam_masking_study import run_masking_study, score_masking_study
         if args.stage == 'b1':
-            run_masking_study(settings, args.settings, args.output, ROOT)
+            run_masking_study(settings, args.settings, args.output, ROOT, resume=args.resume)
         else:
             score_masking_study(settings, args.output)
     elif args.stage in ('native-masks', 'mask-inputs'):
@@ -80,7 +80,7 @@ def main():
         if args.sequence:
             parser.error('A5 manages the matched collection itself')
         if args.stage == 'a5':
-            run_reconstruction_study(settings, args.settings, args.output, ROOT)
+            run_reconstruction_study(settings, args.settings, args.output, ROOT, resume=args.resume)
         else:
             score_reconstruction_study(settings, args.output)
     elif args.stage == 'oracle-masks':
