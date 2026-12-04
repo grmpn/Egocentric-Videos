@@ -42,3 +42,15 @@ def test_tracker_choice_rejects_faster_but_less_accurate_method():
             dict(common, method='fast', idf1_mean=.6, association_s_mean=.01)]
     result = choose_association(rows, dict(maximum_accuracy_drop=.002, quality_tolerance=.002))
     assert result['method'] == 'accurate'
+
+
+def test_a3_reporting_rejects_unfinished_processes(tmp_path):
+    from egocentric_pipeline.evaluation.association_study import summarize_association_study
+    from egocentric_pipeline.run_metadata import write_json
+
+    write_json(tmp_path/'a3/queue.json', dict(status='running', trials=[
+        dict(sequence_id='clip', phase='forward', status='completed'),
+        dict(sequence_id='clip', phase='bidirectional', status='running')]))
+    with pytest.raises(ValueError, match='every forward and bidirectional'):
+        summarize_association_study(dict(clips=[dict(sequence_id='clip')]), tmp_path)
+    assert not (tmp_path/'a3/best_tracker.json').exists()

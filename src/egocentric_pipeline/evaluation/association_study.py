@@ -160,10 +160,24 @@ def run_association_study(settings, settings_path, output, project_root):
             rows = score_association_study(settings, output, METHODS)
             forward_choice = choose_association(rows, settings['association_selection'])
             write_json(directory/'best_forward.json', forward_choice)
+    return summarize_association_study(settings, output)
+
+
+def summarize_association_study(settings, output):
+    """Finish scoring from complete trials, including after parent interruption."""
+    output = Path(output)
+    directory = output/'a3'
+    queue = json.loads((directory/'queue.json').read_text())
+    expected = {(clip['sequence_id'], phase) for clip in settings['clips'] for phase in ('forward', 'bidirectional')}
+    actual = {(trial['sequence_id'], trial['phase']) for trial in queue['trials']}
+    if (actual != expected or len(queue['trials']) != len(expected)
+            or any(trial['status'] != 'completed' for trial in queue['trials'])):
+        raise ValueError('A3 reporting requires every forward and bidirectional process to have completed')
+    forward_choice = json.loads((directory/'best_forward.json').read_text())
     rows = score_association_study(settings, output, METHODS+[forward_choice['method']+'-bidirectional'])
     choice = choose_association(rows, settings['association_selection'])
-    write_json(directory/'best_tracker.json', choice)
-    write_json(directory/'comparison.json', rows)
+    write_json(directory/'best_tracker.json', choice, overwrite=True)
+    write_json(directory/'comparison.json', rows, overwrite=True)
     with (directory/'comparison.csv').open('w') as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()

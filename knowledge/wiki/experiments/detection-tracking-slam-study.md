@@ -60,7 +60,7 @@ Local ignored evidence, unavailable in a fresh clone:
   eight passed, covering projection, transform direction, side swaps, duplicates,
   excluded GT, missing frames, assignment and existing HOT3D geometry.
 
-## A1 measurement contract and progress
+## A1 measurement contract
 
 Controlled A1 uses the identical native HaWoR FFmpeg JPEG extraction for every
 variant. Native mode reads each JPEG and interleaves persistent tracking;
@@ -85,17 +85,16 @@ startup. Batched detection and association are executed sequentially. GPU memory
 uses Torch allocated/reserved peaks; other applications occupy about 13.6 GiB of
 the RTX 4090. Timings are shared-device measurements, not dedicated-GPU claims.
 The configured accuracy-equivalence margins are 0.2 percentage points for macro
-F1/recall and 1 point for any clip F1, applied to raw and tracked outputs. No A1
-winner has been selected; A2–A5 and B1 have not run.
+F1/recall and 1 point for any clip F1, applied to raw and tracked outputs.
+See the [completed A1 result](#a1-completed-result).
 
-## Prepared A1 selection and A2 adapters
+## A1 selection and A2 methods
 
 The `a1-report` command requires all 140 attempts to terminate, checks every
 matched clip on raw and tracked accuracy, and selects the highest aggregate warm
 detection throughput among passing variants. It writes means/medians, per-clip
 gate deltas and `a1/best_wilor.json`. Failed or incomplete variants cannot win.
-The report implementation is tested; the live A1 queue has not yet reached this
-gate, so no configuration is selected.
+Batch 64 passed this gate and is used for all subsequent WiLoR comparisons.
 
 A2 reuses that selected run's raw WiLoR observations and timing. HandFlow uses
 its released highest-confidence-per-side selection and opposite-side IoU >0.7
@@ -114,8 +113,8 @@ for A2. Confidence values from different models are not claimed calibrated.
 The optional EgoHOS contact/object cascade preserves upstream auxiliary-mask
 directory semantics and loads one model at a time. First-order interacting
 objects are distinct from motion classification. Hand labels and boxes are saved
-for later A4/B1 use. These adapters are implemented but **GPU inference remains
-unverified**. Their runtime setup and pins are in the
+for A4/B1 use. GPU pilots and the twenty-clip A2 comparison are verified below.
+Runtime setup and pins are in the
 [environment guide](../../../environment/README.md#hot3d-detector-study-additions).
 
 CPU setup completed: strict 100DoH checkpoint load and native NMS/ROIAlign,
@@ -128,7 +127,7 @@ including A1 gate behavior, segmentation extents/identity and the released
 HandFlow veto. The first new segmentation assertion used an unnecessarily strict
 float32 reduction tolerance; its failure log is preserved separately.
 
-## Prepared A3 association contract
+## A3 association contract
 
 The CPU association implementation compares native HaWoR selection/fallback,
 highest confidence per side (fixed side IDs, no temporal model), class-agnostic
@@ -140,7 +139,7 @@ Every frame advances tracker time, including frames with no detections. No gaps
 are interpolated. Native keeps its exact side-selection/fallback behavior; other
 trackers expose actual tracked observations and choose highest confidence per side.
 
-The best forward method will also run backward. Bidirectional output aligns IDs
+The best forward method also runs backward. Bidirectional output aligns IDs
 by at least three shared spatial matches (IoU ≥0.5), retains the longer-supported
 track's observed box on overlap, and fills observations available only in reverse.
 One-to-one track alignment prevents many-to-one ID merges; this is an explicitly
@@ -158,9 +157,11 @@ pass: MOT switching/gaps, reverse-prefix recovery without using side labels, and
 accuracy-before-speed selection. All six association methods executed forward
 and backward on a controlled missing-frame example in the actual HaWoR runtime:
 [runtime check](../../../outputs/detection-study/logs/association-runtime-check.log).
-The twenty-clip A3 comparison remains pending and requires complete A2 evidence.
+The twenty-clip comparison is [complete](#a3-completed-result). Reporting-only
+recovery (`a3-report`) requires all forward/bidirectional processes to have completed;
+it preserves model outputs and measured association costs.
 
-## Prepared A4 identity contract
+## A4 identity contract
 
 Seven variants are defined before evaluation: exact selected A3 output, majority
 voting, confidence-weighted voting, then cumulative conflict resolution, reverse
@@ -248,8 +249,7 @@ traceback are preserved under `setup-attempts/queue-publication-failure/`. Expli
 overwrite is now limited to mutable queue/score reports. Six detection/queue
 [regression checks](../../../outputs/detection-study/logs/queue-regression-tests.log) pass,
 including failed subprocess accounting and refusing an existing run destination.
-The corrected 140-trial queue started at 2026-12-04T19:47:40Z; monitor
-[its log](../../../outputs/detection-study/logs/a1-queue.log) and live execution handle.
+The corrected 140-trial queue completed; its [log](../../../outputs/detection-study/logs/a1-queue.log) is retained.
 
 
 ## A5/B1 preparation (not downstream results)
@@ -380,6 +380,38 @@ images passed the collection audit (`logs/a2-collection-audit.log`). Both earlie
 GPU pilots completed, including
 EgoHOS's hand/contact/object cascade; its object labels can extend beyond the
 manipulated object (`a2-pilot-egohos/clip-002772/segmentation-review.jpg`).
+
+
+## A3 completed result
+
+All six forward methods and the selected bidirectional method completed on every
+clip: **140 method/clip outputs**, validated against the native reconstruction
+boundary. The parent received SIGTERM during final scoring; reporting-only
+recovery exited zero without rerunning association. Native output observations
+match A1 across all twenty clips (`logs/a3-native-parity.log`).
+
+| Method | Side F1 mean / median | IDF1 mean / median | Association seconds mean / median |
+| --- | --- | --- | --- |
+| Native HaWoR | .850 / .894 | .795 / .842 | 2.878 / 2.737 |
+| Highest per side | .904 / .972 | .904 / .972 | .0107 / .0102 |
+| IoU | .904 / .972 | .811 / .855 | .0334 / .0315 |
+| ByteTrack | .892 / .940 | .870 / .895 | .229 / .211 |
+| BoT-SORT | .901 / .973 | .884 / .893 | 2.689 / 2.636 |
+| TrackTrack | .808 / .892 | .785 / .843 | 2.785 / 2.734 |
+| Highest per side + bidirectional | .904 / .972 | .904 / .972 | .0703 / .0726 |
+
+**Highest-confidence detection per side is selected.** This has fixed side IDs
+and no temporal model. It has better coverage/side F1 and IDF1 than native on this
+development collection; reverse processing returns exactly the same observations
+on all twenty clips. ByteTrack and BoT-SORT have fewer identity switches (means
+0.65/0.50 versus 2.65), but lower IDF1 and additional cost. A4 must evaluate the
+consequences of fixed side IDs honestly: track voting may be redundant.
+
+[Complete metrics and FPS](../../../outputs/detection-study/a3/comparison.csv),
+[selected configuration](../../../outputs/detection-study/a3/best_tracker.json),
+`logs/a3-collection-audit.log` and reviewed sheets under
+`a3/{native,highest,highest-bidirectional}/{clip-003163,clip-002881}/review-output.jpg`
+provide the evidence. Association FPS excludes detection, loading and reconstruction.
 
 
 B1 collection orchestration is prepared (not executed). It waits for terminal A5

@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=['prepare', 'pixels', 'oracle-masks', 'infer', 'alternative', 'association', 'identity-reverse',
                                          'reconstruct', 'a5', 'a5-report', 'slam', 'native-masks', 'mask-inputs', 'b1', 'b1-report',
-                                         'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3', 'a4'])
+                                         'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3', 'a3-report', 'a4'])
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
     parser.add_argument('--run-name', default='screen-b8')
@@ -96,11 +96,14 @@ def main():
         from egocentric_pipeline.evaluation.association_study import run_association_clip
         for clip in settings['clips']:
             run_association_clip(complete_settings, args.output, clip['sequence_id'], bidirectional_method=args.tracker)
-    elif args.stage == 'a3':
+    elif args.stage in ('a3', 'a3-report'):
         if args.sequence:
             parser.error('A3 requires the complete frozen collection')
-        from egocentric_pipeline.evaluation.association_study import run_association_study
-        print(run_association_study(settings, args.settings, args.output, ROOT))
+        from egocentric_pipeline.evaluation.association_study import run_association_study, summarize_association_study
+        if args.stage == 'a3':
+            print(run_association_study(settings, args.settings, args.output, ROOT))
+        else:
+            print(summarize_association_study(settings, args.output))
     elif args.stage in ('a2', 'a2-report'):
         if args.sequence:
             parser.error('A2 comparison requires the complete frozen collection')
