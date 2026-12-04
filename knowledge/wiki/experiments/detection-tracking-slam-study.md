@@ -350,8 +350,19 @@ object masks with the released label ranges, reusing completed A2 hands. All ten
 real mask arrays pass frame/shape/dtype, subset/union and native-source parity
 checks (`logs/b1-first-mask-audit.log`). The first
 [ten-mask review](../../../outputs/detection-study/b1/masks/clip-002772/review.jpg)
-was inspected. Fresh native-mask inference for clips outside A5 still awaits
-its queued GPU run; no B1 SLAM result is available yet.
+was inspected. Fresh native-mask GPU inference also passed on non-A5 clip
+001917: 150 aligned boolean masks, exact composed-input parity, 52.439 s hand
+estimation and 99.015 s charged detector/import/estimator cost. Its
+[ten-mask review](../../../outputs/detection-study/b1/masks/clip-001917/review.jpg)
+was inspected (`logs/b1-fresh-native-mask-audit.log`). Preparation continues;
+no B1 SLAM result is available yet.
+
+The camera-export preflight reconstructed all five A5 native camera trajectories
+using B1's xyzw camera-to-world/metre conversion and matched the existing exports
+within 1.5e-8 (`logs/b1-camera-export-preflight.log`). This verifies the conversion;
+fresh B1/native numerical parity remains pending. The difficult clip 003163
+[ten-mask sheet](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg)
+also shows the intended hand-only versus full sleeve/forearm extent.
 
 A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
 including interpreter/import startup. Internal pipeline timing remains separately
