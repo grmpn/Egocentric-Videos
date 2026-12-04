@@ -50,3 +50,22 @@ def test_out_of_range_frame_rejected_and_empty_predictions_count_as_misses():
     with pytest.raises(ValueError, match='frame indices'):
         score_detections([[3, 0, 0, 10, 10, .9, 0, -1]], reference())
     assert score_detections([], reference())['localization_fn'] == 6
+
+
+def test_queue_publishes_updates_and_retains_failed_processes(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from egocentric_pipeline.evaluation.detection_study import run_performance_study
+
+    # Exercise actual queue publication/scoring while avoiding GPU inference.
+    monkeypatch.setattr(subprocess, 'run', lambda command, **kwargs: subprocess.CompletedProcess(command, 1))
+    settings = dict(clips=[dict(sequence_id='clip-test')])
+    run_performance_study(settings, tmp_path/'settings.json', tmp_path/'outputs', tmp_path)
+    queue = json.loads((tmp_path/'outputs/a1/queue.json').read_text())
+    assert queue['status'] == 'completed_with_failures'
+    assert len(queue['trials']) == 7
+    assert all(r['returncode'] == 1 and r['status'] == 'failed' for r in queue['trials'])
+    metrics = json.loads((tmp_path/'outputs/a1/native-b1/metrics.json').read_text())
+    assert metrics == [dict(sequence_id='clip-test', status='missing_receipt')]
+    with pytest.raises(FileExistsError):
+        run_performance_study(settings, tmp_path/'settings.json', tmp_path/'outputs', tmp_path)

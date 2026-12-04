@@ -40,17 +40,17 @@ def run_performance_study(settings, settings_path, output, project_root):
             row = dict(sequence_id=clip['sequence_id'], configuration=name, status='running',
                        started_at=datetime.now(timezone.utc).isoformat(), log=str(log))
             queue['trials'].append(row)
-            write_json(directory / 'queue.json', queue)
+            write_json(directory / 'queue.json', queue, overwrite=True)
             start = time.perf_counter()
             with log.open('w') as stream:
                 result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, cwd=project_root)
             row.update(status='completed' if result.returncode == 0 else 'failed', returncode=result.returncode,
                        process_wall_s=time.perf_counter()-start, ended_at=datetime.now(timezone.utc).isoformat())
-            write_json(directory / 'queue.json', queue)
+            write_json(directory / 'queue.json', queue, overwrite=True)
             print(f'{clip["sequence_id"]} {name}: {row["status"]} ({row["process_wall_s"]:.1f}s)', flush=True)
     queue.update(status='completed' if all(r['status'] == 'completed' for r in queue['trials']) else 'completed_with_failures',
                  ended_at=datetime.now(timezone.utc).isoformat())
-    write_json(directory / 'queue.json', queue)
+    write_json(directory / 'queue.json', queue, overwrite=True)
     for mode, batch in configurations:
         score_runs(settings, output, f'a1/{mode}-b{batch}')
 
@@ -108,6 +108,7 @@ def score_runs(settings, output, run_name):
         sequence = clip['sequence_id']
         directory = output / run_name / sequence
         if not (directory / 'run.json').exists():
+            rows.append(dict(sequence_id=sequence, status='missing_receipt'))
             continue
         run = json.loads((directory / 'run.json').read_text())
         if run['status'] != 'completed':
@@ -128,7 +129,7 @@ def score_runs(settings, output, run_name):
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
-    write_json(output / run_name / 'metrics.json', rows)
+    write_json(output / run_name / 'metrics.json', rows, overwrite=True)
     return rows
 
 

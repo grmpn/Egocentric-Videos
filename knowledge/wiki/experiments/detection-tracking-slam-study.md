@@ -77,9 +77,11 @@ name the actual installed implementation and configuration. No tracker is
 substituted silently. The native and separated pilot have identical raw detections
 on clip-002772. The [direct upstream parity check](../../../outputs/detection-study/a1-upstream-parity.json) confirms all 218 native rows exactly match HaWoR; separate/memory preserve every frame/side/track ID with identical confidence and ≤0.267 px box differences. This checks one clip, not all configurations.
 
-Receipts separate decode, loading, warm-up, detection, association, inference and
-total time, with extraction cost reported separately and added to a comparable
-total. Batched detection and association are executed sequentially. GPU memory
+Receipts separate upfront decode, loading, warm-up, detection, association,
+inference and total time. Native/separate detection includes per-frame JPEG
+reads; memory mode decodes upfront. Extraction cost is reported separately and
+added to a comparable total; queue receipts additionally include interpreter/import
+startup. Batched detection and association are executed sequentially. GPU memory
 uses Torch allocated/reserved peaks; other applications occupy about 13.6 GiB of
 the RTX 4090. Timings are shared-device measurements, not dedicated-GPU claims.
 The configured accuracy-equivalence margins are 0.2 percentage points for macro
@@ -122,3 +124,12 @@ fresh HaWoR subprocesses, rotates configuration order by clip, and retains every
 failed attempt. Inspect `a1/queue.json`, per-trial logs and the live process handle.
 The queue refuses an existing A1 destination; never restart it just because a
 poll timed out. Each configuration gets metrics after all trials terminate.
+
+The initial queue exited before inference because mutable status updates used the
+repository JSON writer’s exclusive-publication default. The empty attempt and
+traceback are preserved under `setup-attempts/queue-publication-failure/`. Explicit
+overwrite is now limited to mutable queue/score reports. Six detection/queue
+[regression checks](../../../outputs/detection-study/logs/queue-regression-tests.log) pass,
+including failed subprocess accounting and refusing an existing run destination.
+The corrected 140-trial queue started at 2026-12-04T19:47:40Z; monitor
+[its log](../../../outputs/detection-study/logs/a1-queue.log) and live execution handle.
