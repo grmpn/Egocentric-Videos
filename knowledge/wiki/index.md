@@ -91,4 +91,4 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 Local-only reports and figures stay under `knowledge/agent/summaries/`; see the
 acceptance page for links. They and linked run outputs are unavailable in a fresh clone.
-Latest weekly update: [Week 6, with a brief Week 5 recap](../agent/summaries/Week-6.md) (local-only).
+Latest weekly update: [Week 11: November 30–December 6, 2026](../agent/summaries/Week-11.md) (local-only).
