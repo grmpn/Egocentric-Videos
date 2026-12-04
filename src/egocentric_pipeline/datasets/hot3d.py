@@ -162,7 +162,7 @@ def prepare_rgb(settings, clip, destination):
     return prepared
 
 
-def prepare_reference(settings, clip, output_root, model_directory):
+def prepare_reference(settings, clip, output_root, model_directory, *, prepared=None):
     """Decode official PCA MANO fits, preserving physical wrist rather than transl."""
     import torch
     from scipy.spatial.transform import Rotation
@@ -173,8 +173,13 @@ def prepare_reference(settings, clip, output_root, model_directory):
     from egocentric_pipeline.evaluation.hand_trajectory import JOINT_ORDER, validate_trajectory
 
     output_root = Path(output_root)
-    prepared = prepare_rgb(settings, clip, output_root / "inputs" / clip["sequence_id"])
+    if prepared is None:
+        prepared = prepare_rgb(settings, clip, output_root / "inputs" / clip["sequence_id"])
     target = rectified_camera(settings)
+    preparation = json.loads((prepared.metadata_path.parents[2] / "rectification.json").read_text())
+    if preparation["settings"] != settings["rectification"] or not np.allclose(
+            preparation["intrinsics"], target.uv_to_window_matrix(), rtol=0, atol=1e-8):
+        raise ValueError("Prepared RGB calibration differs from the requested HOT3D rectification")
     n = settings["frame_count"]
     joints = np.full((n, 2, 21, 3), np.nan)
     vertices = np.full((n, 2, 778, 3), np.nan, np.float32)
@@ -186,9 +191,13 @@ def prepare_reference(settings, clip, output_root, model_directory):
     model = MANOHandModel(str(model_directory))
     with tarfile.open(source_path(settings, clip)) as archive:
         shape = torch.tensor(read_record(archive, "__hand_shapes.json__")["mano"], dtype=torch.float32)
-        poses = []
+        poses, source_timestamps = [], []
         for frame in range(n):
             key = f"{frame:06d}"
+            info = read_record(archive, key + ".info.json")
+            if info["sequence_id"] != clip["source_sequence_id"]:
+                raise ValueError("HOT3D annotation sequence differs from requested clip")
+            source_timestamps.append(info["image_timestamps_ns"][STREAM])
             raw_camera = from_json(read_record(archive, key + ".cameras.json")[STREAM])
             camera[frame] = raw_camera.T_world_from_eye @ target.T_world_from_eye
             annotations = read_record(archive, key + ".hands.json")
@@ -214,6 +223,8 @@ def prepare_reference(settings, clip, output_root, model_directory):
             valid[keep, hand] = True
     with np.load(prepared.metadata_path.parent / "source_mapping.npz") as mapping:
         times, indices = mapping["timestamp_s"], mapping["frame_index"]
+        if not np.array_equal(indices, np.arange(n)) or not np.array_equal(mapping["timestamp_ns"], source_timestamps):
+            raise ValueError("Prepared RGB mapping differs from HOT3D reference timestamps/frames")
     local = np.einsum("tji,thkj->thki", camera[:, :3, :3], joints - camera[:, None, None, :3, 3])
     data = dict(timestamp_s=times, frame_index=indices, joint_order=np.array(JOINT_ORDER),
         joints_camera_m=local, joints_world_m=joints, wrist_rotation_world=rotations,

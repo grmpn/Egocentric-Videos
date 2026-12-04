@@ -1,0 +1,252 @@
+{
+  "dataset_revision": "30fe9674782f32e1e5edba98476b6ff4300132c5",
+  "source_root": "data/source/hot3d",
+  "frame_count": 150,
+  "fps": 30.0,
+  "rectification": {
+    "size_wh": [
+      1024,
+      1024
+    ],
+    "horizontal_fov_deg": 110,
+    "rotation": "90 degrees clockwise from native Aria RGB"
+  },
+  "toolkit_revision": "1aed9608616f62b6468c9c1a1042d60e9c210c70",
+  "hot3d_source_revision": "2aaf8d1c265feba21f2d05610188983481b13b23",
+  "seed": 42,
+  "clips": [
+    {
+      "sequence_id": "clip-002772",
+      "source_sequence_id": "P0011_dbf1ebb7",
+      "split": "train_aria",
+      "clip_id": 2772,
+      "frame_count": 150,
+      "interaction": "Tabletop container manipulation",
+      "role": "development",
+      "participant": "P0011",
+      "prepared_metadata": "outputs/hot3d-benchmark/hot3d-five-20261201/inputs/clip-002772/prepared/clip-002772/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-003108",
+      "source_sequence_id": "P0014_6db96fd0",
+      "split": "train_aria",
+      "clip_id": 3108,
+      "frame_count": 150,
+      "interaction": "Moving a spatula over toy fruit",
+      "role": "development",
+      "participant": "P0014",
+      "prepared_metadata": "outputs/hot3d-benchmark/hot3d-five-20261201/inputs/clip-003108/prepared/clip-003108/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-003263",
+      "source_sequence_id": "P0015_4e5d1c14",
+      "split": "train_aria",
+      "clip_id": 3263,
+      "frame_count": 150,
+      "interaction": "Lifting and handling a keyboard",
+      "role": "development",
+      "participant": "P0015",
+      "prepared_metadata": "outputs/hot3d-benchmark/hot3d-five-20261201/inputs/clip-003263/prepared/clip-003263/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002899",
+      "source_sequence_id": "P0012_915e71c6",
+      "split": "train_aria",
+      "clip_id": 2899,
+      "frame_count": 150,
+      "interaction": "Handling eyeglasses and reaching for a keyboard",
+      "role": "development",
+      "participant": "P0012",
+      "prepared_metadata": "outputs/hot3d-benchmark/hot3d-five-20261201/inputs/clip-002899/prepared/clip-002899/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002416",
+      "source_sequence_id": "P0009_e71e2f24",
+      "split": "train_aria",
+      "clip_id": 2416,
+      "frame_count": 150,
+      "interaction": "Picking items from a fruit bowl",
+      "role": "development",
+      "participant": "P0009",
+      "prepared_metadata": "outputs/hot3d-benchmark/hot3d-five-20261201/inputs/clip-002416/prepared/clip-002416/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-001917",
+      "source_sequence_id": "P0001_a68492d5",
+      "split": "train_aria",
+      "clip_id": 1917,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0001",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-001917/prepared/clip-001917/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-001981",
+      "source_sequence_id": "P0002_016222d1",
+      "split": "train_aria",
+      "clip_id": 1981,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0002",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-001981/prepared/clip-001981/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002143",
+      "source_sequence_id": "P0003_e3a74169",
+      "split": "train_aria",
+      "clip_id": 2143,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0003",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002143/prepared/clip-002143/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002472",
+      "source_sequence_id": "P0010_160e551c",
+      "split": "train_aria",
+      "clip_id": 2472,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0010",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002472/prepared/clip-002472/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-003275",
+      "source_sequence_id": "P0015_60573a3b",
+      "split": "train_aria",
+      "clip_id": 3275,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0015",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-003275/prepared/clip-003275/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-003163",
+      "source_sequence_id": "P0014_84ea2dcc",
+      "split": "train_aria",
+      "clip_id": 3163,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0014",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-003163/prepared/clip-003163/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002793",
+      "source_sequence_id": "P0011_ff7cfc3a",
+      "split": "train_aria",
+      "clip_id": 2793,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0011",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002793/prepared/clip-002793/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002881",
+      "source_sequence_id": "P0012_73e66984",
+      "split": "train_aria",
+      "clip_id": 2881,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0012",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002881/prepared/clip-002881/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002308",
+      "source_sequence_id": "P0009_8c0caf6c",
+      "split": "train_aria",
+      "clip_id": 2308,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0009",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002308/prepared/clip-002308/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002031",
+      "source_sequence_id": "P0002_65085bfc",
+      "split": "train_aria",
+      "clip_id": 2031,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0002",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002031/prepared/clip-002031/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-001947",
+      "source_sequence_id": "P0001_b2bcbe28",
+      "split": "train_aria",
+      "clip_id": 1947,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0001",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-001947/prepared/clip-001947/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002159",
+      "source_sequence_id": "P0003_ebdc6ff7",
+      "split": "train_aria",
+      "clip_id": 2159,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0003",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002159/prepared/clip-002159/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-002535",
+      "source_sequence_id": "P0010_b152143e",
+      "split": "train_aria",
+      "clip_id": 2535,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0010",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-002535/prepared/clip-002535/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-003271",
+      "source_sequence_id": "P0015_53358a64",
+      "split": "train_aria",
+      "clip_id": 3271,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0015",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-003271/prepared/clip-003271/clip_metadata.json"
+    },
+    {
+      "sequence_id": "clip-003174",
+      "source_sequence_id": "P0014_9a25ec6a",
+      "split": "train_aria",
+      "clip_id": 3174,
+      "frame_count": 150,
+      "role": "development",
+      "participant": "P0014",
+      "prepared_metadata": "outputs/gravity-benchmark/shared-edina/inputs/clip-003174/prepared/clip-003174/clip_metadata.json"
+    }
+  ],
+  "selection": "Retain all twenty screened 150-frame HOT3D clips: side-aware IoU50 F1 ranges 0.403\u20131.000, including verified missed hands, oversized boxes and boundary failures. All clips are development data; screening used direct MP4 decode at batch 8. Controlled A1 uses matched native HaWoR JPEG pixels.",
+  "mano_directory": "data/models/handflow/mano",
+  "minimum_modeled_visibility": 0.1,
+  "minimum_box_area_px": 16,
+  "match_iou": 0.5,
+  "detector": {
+    "checkpoint": "external/HaWoR/weights/external/detector.pt",
+    "confidence": 0.2,
+    "nms_iou": 0.7,
+    "image_size": 512
+  },
+  "selection_frozen_at": "2026-12-04T19:41:24Z",
+  "a1_equivalence": {
+    "maximum_macro_f1_drop": 0.002,
+    "maximum_macro_recall_drop": 0.002,
+    "maximum_per_clip_f1_drop": 0.01,
+    "note": "Applied separately to raw localization, raw handedness-aware detection, and native-tracker outputs, versus sequential native. All failures retained. This tolerance handles small floating-point batch differences, not a license to trade accuracy for speed."
+  },
+  "sources": {
+    "ego2robot": {
+      "url": "https://github.com/www-Ye/ego2robot_blog",
+      "revision": "244a4ee02f02b2e93e94a81f27963597e0815ce6"
+    },
+    "egohos": {
+      "url": "https://github.com/owenzlz/EgoHOS",
+      "status": "source inspected; runtime not prepared"
+    }
+  }
+}

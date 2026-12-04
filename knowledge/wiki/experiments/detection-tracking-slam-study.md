@@ -1,0 +1,124 @@
+# HOT3D detection, tracking and SLAM masking evidence
+
+The [approved plan](../plans/detection-tracking-slam-study.md) owns A1–A5 and B1.
+This page records an **incomplete study**, starting 2026-12-04. Production defaults
+and the separately paused reconstruction-method comparison remain unchanged.
+
+## Inputs and scoring
+
+[Settings](../../../configs/experiments/detection_study.json) retain twenty existing
+150-frame public `train_aria` clips from nine participants and twenty recordings.
+All are development examples; no held-out generalization claim is supported.
+Batch-8 WiLoR screening on 3,000 rectified RGB frames established a mixture of easy
+and difficult examples, so no additional clips were needed to form the collection.
+
+The existing HOT3D loader decodes official MANO fits and camera-to-world poses.
+It now accepts existing prepared RGB with exact archive/mapping timestamp checks,
+avoiding another rectification pass. Mesh vertices project through the fixed
+1024×1024 pinhole camera; amodal box extents are clipped to the image. Primary
+scoring requires an in-front, nonempty box of at least 16 square pixels and native
+modeled visibility ≥0.1. There are **5,580 eligible hand frames**. Native visibility
+describes the original Aria view, not a newly rendered visibility estimate in the
+rectified view; clipping is a separate geometric check. Reported failures can
+include partially occluded hands and boxes that are too large, as well as absent
+detections. This is model-fitted GT, not manually annotated detector boxes.
+
+At IoU ≥0.5, one-to-one matching maximizes match count, then overlap. Localization
+and side-aware precision/recall/F1 are separate. Unmatched detections overlapping
+excluded low-visibility GT are ignored; they cannot improve recall. Duplicates,
+handedness accuracy conditional on localization, mean matched IoU and longest
+consecutive unmatched-GT run are recorded. Empty frames remain in denominators.
+Detection rows store frame, pixel xyxy box, confidence, side (0 left/1 right), and
+track ID (-1 before association). No interpolation occurs during scoring.
+
+## Screening result
+
+Twenty clips completed; the mean per-clip raw localization F1 is **0.8893**, and
+side-aware F1 **0.8877**. Mean warm detection throughput is **38.58 FPS**, excluding
+decode, loading and warm-up. These preliminary measurements used direct MP4
+decoding and are not the matched-pixel A1 comparison or an optimized configuration.
+
+| Clip | Side F1 | Localization recall | Longest unmatched run |
+| --- | ---: | ---: | ---: |
+| clip-002881 | 0.403 | 0.407 | 80 frames |
+| clip-002793 | 0.613 | 0.473 | 70 frames |
+| clip-002159 | 0.656 | 0.526 | 120 frames |
+
+The twenty-clip first-frame montage and first/middle/last/worst-frame sheets for
+these three clips and clip-002772 were visually inspected. GT box placement is
+consistent with the images; missed boundary hands and oversized detector boxes
+are visible. Every clip has a four-panel sheet available for manual review.
+
+Local ignored evidence, unavailable in a fresh clone:
+
+- [Per-clip metrics](../../../outputs/detection-study/screen-b8/metrics.csv),
+  raw detections and timing receipts under `screen-b8/<clip>/`.
+- [Selection montage](../../../outputs/detection-study/screen-b8/selection-review.jpg);
+  `screen-b8/<clip>/review.jpg` contains four panels per clip.
+- `reference/<clip>/`: full hand/camera trajectories, MANO meshes and detection GT.
+- [Focused checks](../../../outputs/detection-study/logs/reference-tests-final.log):
+  eight passed, covering projection, transform direction, side swaps, duplicates,
+  excluded GT, missing frames, assignment and existing HOT3D geometry.
+
+## A1 measurement contract and progress
+
+Controlled A1 uses the identical native HaWoR FFmpeg JPEG extraction for every
+variant. Native mode reads each JPEG and interleaves persistent tracking;
+separate mode reads/detects sequentially, then tracks cached observations/images;
+memory mode preloads those same JPEG pixels and detects in batches. All use
+confidence 0.2, NMS IoU 0.7, checkpoint image size 512, CUDA autocast and four
+Torch/OpenCV CPU threads. Report the thread limit as a controlled runtime setting.
+Native side selection and missing-track fallback IDs are retained for parity.
+
+**Installed Ultralytics 8.4.146 defaults to TrackTrack**, not the historically
+described BoT-SORT. WiLoR's checkpoint declares the `pose` task, for which this
+package intentionally disables TrackTrack's pre-NMS detection recovery. A3 must
+name the actual installed implementation and configuration. No tracker is
+substituted silently. The native and separated pilot have identical raw detections
+on clip-002772. The [direct upstream parity check](../../../outputs/detection-study/a1-upstream-parity.json) confirms all 218 native rows exactly match HaWoR; separate/memory preserve every frame/side/track ID with identical confidence and ≤0.267 px box differences. This checks one clip, not all configurations.
+
+Receipts separate decode, loading, warm-up, detection, association, inference and
+total time, with extraction cost reported separately and added to a comparable
+total. Batched detection and association are executed sequentially. GPU memory
+uses Torch allocated/reserved peaks; other applications occupy about 13.6 GiB of
+the RTX 4090. Timings are shared-device measurements, not dedicated-GPU claims.
+The configured accuracy-equivalence margins are 0.2 percentage points for macro
+F1/recall and 1 point for any clip F1, applied to raw and tracked outputs. No A1
+winner has been selected; A2–A5 and B1 have not run.
+
+## Source identification
+
+The user identified [ego2robot_blog](https://github.com/www-Ye/ego2robot_blog) for
+A5; inspected revision `244a4ee02f02b2e93e94a81f27963597e0815ce6`. Its AnyHand
+wrapper overrides side by image-half position; its extended pipeline additionally
+uses SAM3 and reconstructed-keypoint filters. Faithful detection-only scope must
+be documented before executing that adapter; reconstruction changes are excluded.
+Downloaded source excerpts are in local `outputs/detection-study/source-review/`.
+
+[EgoHOS](https://github.com/owenzlz/EgoHOS) documents left/right hand and interacting
+object labels, with no independent forearm category. B1 must document the extent
+of its native hand/arm masks versus the requested box-clipped hand-only masks;
+do not claim a separately predicted forearm class.
+
+## Commands
+
+From the repository root:
+
+```bash
+PYTHONPATH=src:external/hand_tracking_toolkit .venv-pipeline/bin/python scripts/benchmark_detection.py prepare
+.venv-pipeline/bin/python scripts/benchmark_detection.py pixels
+.conda/envs/hawor/bin/python scripts/benchmark_detection.py infer --run-name screen-b8 --batch-size 8
+.venv-pipeline/bin/python scripts/benchmark_detection.py score --run-name screen-b8
+.venv-pipeline/bin/python scripts/benchmark_detection.py render --run-name screen-b8
+```
+
+Inference needs host GPU access. Existing inference/extraction destinations are
+rejected rather than overwritten. For A1 use `--native-pixels`, `--mode native`,
+`--mode separate`, or `--mode memory`, with a distinct run name and batch size.
+Historical screening and pilots remain separate from final A1 timings.
+
+Run the complete sequential A1 queue with pipeline Python and stage `a1`; it uses
+fresh HaWoR subprocesses, rotates configuration order by clip, and retains every
+failed attempt. Inspect `a1/queue.json`, per-trial logs and the live process handle.
+The queue refuses an existing A1 destination; never restart it just because a
+poll timed out. Each configuration gets metrics after all trials terminate.
