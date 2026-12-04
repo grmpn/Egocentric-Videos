@@ -318,7 +318,8 @@
     "hot3d_clips_source": "external/hot3d/hot3d/clips",
     "object_translation_m": 0.02,
     "object_rotation_deg": 5.0,
-    "box_dilation_fraction": 0.15
+    "box_dilation_fraction": 0.15,
+    "metric_scale_max_expansions": 100
   },
   "reconstruction_evaluation": {
     "alignment_mode": "initial_se3",

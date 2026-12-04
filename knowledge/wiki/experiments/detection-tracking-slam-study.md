@@ -296,3 +296,30 @@ pairs complete. Intervals are descriptive on selected development clips.
 The complete 6,000-PNG binary/shape/frame-count audit passed in
 `logs/oracle-mask-audit.json`, after replacing the interrupted audit's expensive
 unique-value sorting with OpenCV binary-range counting.
+
+
+## B1 mask and metric contracts
+
+All masks are aligned boolean `[frame,height,width]`; true means exclude.
+Predicted boxes use half-open pixel rectangles, dilated by 15% of width/height on
+each edge for the dilation variant. EgoHOS hand-only means its native hand/arm
+labels intersected with predicted boxes; hand/arm variants retain their full
+extent. Object variants add all nonzero first-order interacting-object labels,
+without using GT motion. The two GT variants exclusively use the oracle masks.
+
+The prepared single-trial runner uses HaWoR's actual unmasked DROID path for
+`none`, and unchanged masked DROID for the other nine methods. All use the same
+native focal/center calibration and fresh Metric3D inference at their own DROID
+keyframes. Scale fitting uses HaWoR's thresholds and robust estimator, with a
+100-expansion failure bound to prevent an endless invalid fit. Mask preparation
+cost remains separate and must be included when recommending a practical pipeline.
+
+Scoring uses the already-pinned `evo==1.37.1` runtime: whole-trajectory SE(3) and
+Sim(3) alignment, translation/rotation ATE and all-pair 0.5/1-second translation/
+rotation RPE. Dense complete frame mapping is required; failed runs remain failures.
+Four focused geometry/mask checks passed (`logs/slam-mask-metric-tests-final.log`).
+All twenty real source timestamp mappings also passed exact-GT scoring
+(`logs/slam-timestamp-check-final.log`). The first audit exposed occasional
+2.1 ms sensor jitter; nominal 15/30-frame RPE now reports actual interval ranges
+and permits quarter-frame jitter while rejecting missing/duplicate-frame gaps.
+No B1 SLAM result or mask recommendation is available yet.

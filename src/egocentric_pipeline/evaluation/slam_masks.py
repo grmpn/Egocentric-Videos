@@ -12,6 +12,59 @@ from scipy.spatial.transform import Rotation
 from egocentric_pipeline.run_metadata import write_json
 
 
+MASK_METHODS = ['none', 'boxes', 'dilated-boxes', 'hands', 'hands-arms', 'hands-objects',
+                'hands-objects-arms', 'native', 'gt-hands', 'gt-hands-moving-objects']
+
+
+def box_masks(rows, frame_count, size_wh, dilation_fraction=0.):
+    """Rasterize xyxy detections; dilation adds this fraction of width/height per edge."""
+    width, height = size_wh
+    masks = np.zeros((frame_count, height, width), dtype=bool)
+    for row in rows:
+        frame = int(row[0])
+        if frame != row[0] or not 0 <= frame < frame_count:
+            raise ValueError('Mask detection has an invalid frame index')
+        box = np.asarray(row[1:5], float)
+        extent = (box[2:]-box[:2])*dilation_fraction
+        low = np.maximum(np.floor(box[:2]-extent).astype(int), 0)
+        high = np.minimum(np.ceil(box[2:]+extent).astype(int), [width, height])
+        if (high > low).all():
+            masks[frame, low[1]:high[1], low[0]:high[0]] = True
+    return masks
+
+
+def compose_mask(method, boxes, *, dilated_boxes=None, hand_labels=None, object_labels=None,
+                 native=None, gt_hands=None, gt_moving_objects=None):
+    """True excludes pixels. EgoHOS hand classes include forearm extent.
+
+    'hands' clips those labels to predicted boxes; it is an operational hand-only
+    proxy, not a separate anatomical segmentation class. Object masks retain all
+    first-order interacting-object labels, without GT motion filtering.
+    """
+    if method not in MASK_METHODS:
+        raise ValueError(f'Unknown mask method: {method}')
+    required = {'boxes':boxes, 'dilated-boxes':dilated_boxes, 'native':native, 'gt-hands':gt_hands}
+    if method == 'none':
+        result = np.zeros_like(boxes, dtype=bool)
+    elif method in required:
+        result = required[method]
+    elif method == 'gt-hands-moving-objects':
+        result = None if gt_hands is None or gt_moving_objects is None else gt_hands | gt_moving_objects
+    else:
+        if hand_labels is None or not np.isin(hand_labels, [0, 1, 2]).all():
+            raise ValueError('EgoHOS requires background/left/right hand-arm labels')
+        result = hand_labels > 0
+        if method in ('hands', 'hands-objects'):
+            result = result & boxes
+        if 'objects' in method:
+            if object_labels is None or not np.isin(object_labels, [0, 1, 2, 3]).all():
+                raise ValueError('EgoHOS first-order object labels must be 0–3')
+            result = result | (object_labels > 0)
+    if result is None or result.shape != boxes.shape:
+        raise ValueError(f'Missing or misaligned masks for {method}')
+    return np.asarray(result, dtype=bool)
+
+
 def mesh_mask(vertices_world, faces, camera_to_world, intrinsics, size_wh, valid):
     """Amodal projected triangle union, without occlusion or back-face culling.
 

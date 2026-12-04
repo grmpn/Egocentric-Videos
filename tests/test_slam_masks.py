@@ -1,7 +1,26 @@
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from egocentric_pipeline.evaluation.slam_masks import mesh_mask, classify_object_motion
+from egocentric_pipeline.evaluation.slam_masks import mesh_mask, classify_object_motion, box_masks, compose_mask, MASK_METHODS
+
+
+def test_mask_variants_preserve_forearm_object_and_oracle_boundaries():
+    rows = np.array([[0, 2, 2, 6, 6, .9, 0, 1]])
+    boxes = box_masks(rows, 2, (10, 10))
+    dilated = box_masks(rows, 2, (10, 10), .25)
+    labels = np.zeros((2, 10, 10), np.uint8)
+    labels[0, 2:9, 2:6] = 1
+    objects = np.zeros_like(labels)
+    objects[0, :2, :2] = 3
+    gt = np.zeros_like(boxes)
+    gt[1, 0, 0] = True
+    masks = {method:compose_mask(method, boxes, dilated_boxes=dilated, hand_labels=labels,
+             object_labels=objects, native=boxes, gt_hands=gt, gt_moving_objects=objects > 0) for method in MASK_METHODS}
+    assert boxes.sum() == 16 and dilated.sum() == 36
+    assert masks['hands'].sum() == 16 and masks['hands-arms'].sum() == 28
+    assert masks['hands-objects'].sum() == 20 and masks['hands-objects-arms'].sum() == 32
+    assert masks['gt-hands-moving-objects'].sum() == 5 and not masks['none'].any()
+    assert not masks['hands-objects'][1].any()  # Never leak oracle geometry into predictions.
 
 
 def test_mesh_mask_uses_world_to_camera_and_unions_overlapping_faces():

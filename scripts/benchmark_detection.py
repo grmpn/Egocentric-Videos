@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=['prepare', 'pixels', 'oracle-masks', 'infer', 'alternative', 'association', 'identity-reverse',
-                                         'reconstruct', 'a5', 'a5-report',
+                                         'reconstruct', 'a5', 'a5-report', 'slam',
                                          'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3', 'a4'])
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
@@ -24,6 +24,8 @@ def main():
     parser.add_argument('--batch-size', type=int, choices=[1, 8, 16, 32, 64], default=8)
     parser.add_argument('--method', choices=['100doh', 'egohos', 'native', 'optimized', 'refined', 'huro', 'ego2robot', 'gt'])
     parser.add_argument('--trial-output', type=Path, help='Unique fresh reconstruction destination')
+    parser.add_argument('--mask', help='B1 mask method')
+    parser.add_argument('--mask-file', type=Path, help='Aligned boolean NPY mask array')
     parser.add_argument('--objects', action='store_true', help='Also run the EgoHOS contact/object cascade')
     parser.add_argument('--tracker', choices=['native', 'highest', 'iou', 'bytetrack', 'botsort', 'tracktrack'],
                         help='Run this selected tracker bidirectionally; omit for the six forward comparisons')
@@ -33,7 +35,12 @@ def main():
         settings = {**settings, 'clips':[c for c in settings['clips'] if c['sequence_id'] == args.sequence]}
         if not settings['clips']:
             parser.error('Sequence is not in the configured selection')
-    if args.stage == 'reconstruct':
+    if args.stage == 'slam':
+        from egocentric_pipeline.tracking.slam_masking import run_masked_slam
+        if not args.sequence or args.trial_output is None or args.mask is None:
+            parser.error('SLAM requires a sequence, mask method and unique --trial-output')
+        print(run_masked_slam(settings, args.sequence, args.output, args.trial_output, ROOT, args.mask, args.mask_file)['status'])
+    elif args.stage == 'reconstruct':
         import time
         started = time.monotonic()
         from egocentric_pipeline.tracking.detection_reconstruction import METHODS, run_reconstruction
