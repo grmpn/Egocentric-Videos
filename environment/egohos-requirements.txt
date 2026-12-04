@@ -1,0 +1,21 @@
+# Isolated released EgoHOS runtime for the approved HOT3D detector/mask study.
+# Python 3.10; source checkout pinned in configs/experiments/detection_study.json.
+# Upstream requires Torch 1.11 and MMCV <=1.6; do not downgrade working HaWoR.
+--find-links https://download.openmmlab.com/mmcv/dist/cu113/torch1.11.0/index.html
+torch @ https://download.pytorch.org/whl/cu113/torch-1.11.0%2Bcu113-cp310-cp310-linux_x86_64.whl
+torchvision @ https://download.pytorch.org/whl/cu113/torchvision-0.12.0%2Bcu113-cp310-cp310-linux_x86_64.whl
+mmcv-full==1.6.0
+mmcls==0.23.2
+numpy==1.23.5
+scipy==1.10.1
+opencv-python==4.11.0.86
+matplotlib==3.7.5
+Pillow==9.5.0
+scikit-image==0.21.0
+imageio-ffmpeg==0.4.9
+prettytable==3.10.2
+packaging==24.2
+yapf==0.32.0
+setuptools==69.5.1
+# Public upstream checkpoint archive uses Google Drive.
+gdown==5.2.0

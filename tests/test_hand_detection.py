@@ -69,3 +69,57 @@ def test_queue_publishes_updates_and_retains_failed_processes(tmp_path, monkeypa
     assert metrics == [dict(sequence_id='clip-test', status='missing_receipt')]
     with pytest.raises(FileExistsError):
         run_performance_study(settings, tmp_path/'settings.json', tmp_path/'outputs', tmp_path)
+
+
+def test_accuracy_gate_catches_single_clip_loss_hidden_by_the_mean():
+    from copy import deepcopy
+    from egocentric_pipeline.evaluation.detection_study import accuracy_equivalence
+
+    baseline = [dict(sequence_id=str(i), kind=kind, status='completed',
+                     localization_f1=.9, localization_recall=.9, side_f1=.9, side_recall=.9)
+                for i in range(20) for kind in ('raw', 'output')]
+    margins = dict(maximum_macro_f1_drop=.002, maximum_macro_recall_drop=.002,
+                   maximum_per_clip_f1_drop=.01)
+    assert accuracy_equivalence(baseline, baseline, margins)['passed']
+    candidate = deepcopy(baseline)
+    candidate[0]['side_f1'] = .88  # Mean loss 0.001 passes; this clip must fail.
+    check = accuracy_equivalence(candidate, baseline, margins)
+    assert not check['passed'] and any('clip loss' in x for x in check['reasons'])
+    assert not accuracy_equivalence(baseline[:-1], baseline, margins)['passed']
+
+
+def test_a1_report_refuses_selection_while_queue_runs(tmp_path):
+    from egocentric_pipeline.evaluation.detection_study import summarize_performance_study
+
+    (tmp_path/'a1').mkdir()
+    (tmp_path/'a1/queue.json').write_text('{"status":"running","trials":[]}')
+    with pytest.raises(ValueError, match='not terminal'):
+        summarize_performance_study({}, tmp_path)
+    assert not (tmp_path/'a1/best_wilor.json').exists()
+
+
+def test_segmentation_boxes_preserve_sides_extents_and_component_confidence():
+    from egocentric_pipeline.tracking.alternative_detectors import segmentation_boxes
+
+    labels = np.zeros((12, 20), np.uint8)
+    labels[2:6, 1:5] = 1
+    labels[8:10, 1:3] = 1  # Detached smaller noise must not enlarge the left box.
+    labels[4:9, 12:18] = 2
+    probabilities = np.zeros((3, 12, 20), np.float32)
+    probabilities[1, labels == 1] = .7
+    probabilities[2, labels == 2] = .9
+    rows = segmentation_boxes(labels, probabilities, 7, 8)
+    np.testing.assert_allclose(rows, [[7, 1, 2, 5, 6, .7, 0, -1], [7, 12, 4, 18, 9, .9, 1, -1]], atol=1e-6)
+    assert segmentation_boxes(np.zeros_like(labels), probabilities, 8, 8).shape == (0, 8)
+
+
+def test_released_handflow_veto_retains_distinct_hands():
+    from pathlib import Path
+    from egocentric_pipeline.tracking.alternative_detectors import handflow_selection
+
+    source = Path(__file__).resolve().parents[1]/'external/HandFlow'
+    if not (source/'utils/dual_conf.py').exists():
+        pytest.skip('Released HandFlow checkout not installed')
+    rows = np.array([[0, 0, 0, 10, 10, .7, 0, -1], [0, 0, 0, 10, 10, .9, 1, -1],
+                     [1, 0, 0, 10, 10, .7, 0, -1], [1, 20, 0, 30, 10, .9, 1, -1]])
+    np.testing.assert_array_equal(handflow_selection(rows, source), rows[[1, 2, 3]])

@@ -88,6 +88,46 @@ The configured accuracy-equivalence margins are 0.2 percentage points for macro
 F1/recall and 1 point for any clip F1, applied to raw and tracked outputs. No A1
 winner has been selected; A2–A5 and B1 have not run.
 
+## Prepared A1 selection and A2 adapters
+
+The `a1-report` command requires all 140 attempts to terminate, checks every
+matched clip on raw and tracked accuracy, and selects the highest aggregate warm
+detection throughput among passing variants. It writes means/medians, per-clip
+gate deltas and `a1/best_wilor.json`. Failed or incomplete variants cannot win.
+The report implementation is tested; the live A1 queue has not yet reached this
+gate, so no configuration is selected.
+
+A2 reuses that selected run's raw WiLoR observations and timing. HandFlow uses
+its released highest-confidence-per-side selection and opposite-side IoU >0.7
+confidence veto. Its incremental CPU cost is measured and added to A1 detector
+cost, with association cost removed; this is a derived total, not a repeated GPU
+trial. New 100DoH/EgoHOS processes run sequentially on the same JPEG pixels.
+
+100DoH uses the released ResNet-101 checkpoint, original BGR preprocessing,
+600-pixel short edge / 1000-pixel maximum, hand confidence >0.5, native NMS 0.3
+and its left/right head. Separate side confidence is retained for HuRo refinement.
+EgoHOS uses its released full-precision hand model, largest connected component
+per side with ≥16 pixels, and mean assigned-class posterior as box confidence.
+Pixel bounds include the last foreground pixel. Forearm extent is not trimmed
+for A2. Confidence values from different models are not claimed calibrated.
+
+The optional EgoHOS contact/object cascade preserves upstream auxiliary-mask
+directory semantics and loads one model at a time. First-order interacting
+objects are distinct from motion classification. Hand labels and boxes are saved
+for later A4/B1 use. These adapters are implemented but **GPU inference remains
+unverified**. Their runtime setup and pins are in the
+[environment guide](../../../environment/README.md#hot3d-detector-study-additions).
+
+CPU setup completed: strict 100DoH checkpoint load and native NMS/ROIAlign,
+EgoHOS imports, and all three strict EgoHOS checkpoint loads passed. Initial
+package index resolution and missing system compiler failures were recovered
+using exact PyTorch wheel URLs and the existing local GCC 11 tree; no live HaWoR
+dependency was changed. Setup logs are in local `logs/setup/`. Ten focused
+[tests pass](../../../outputs/detection-study/logs/detection-adapter-tests-final.log),
+including A1 gate behavior, segmentation extents/identity and the released
+HandFlow veto. The first new segmentation assertion used an unnecessarily strict
+float32 reduction tolerance; its failure log is preserved separately.
+
 ## Source identification
 
 The user identified [ego2robot_blog](https://github.com/www-Ye/ego2robot_blog) for

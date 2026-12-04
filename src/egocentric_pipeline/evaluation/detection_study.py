@@ -133,6 +133,197 @@ def score_runs(settings, output, run_name):
     return rows
 
 
+def accuracy_equivalence(candidate, baseline, margins):
+    """Check every clip on raw and tracked support before choosing a faster batch."""
+    reference = {(r['sequence_id'], r['kind']): r for r in baseline if r['status'] == 'completed'}
+    observed = {(r['sequence_id'], r['kind']): r for r in candidate if r['status'] == 'completed'}
+    reasons, differences = [], {}
+    if observed.keys() != reference.keys() or not reference:
+        return dict(passed=False, reasons=['Missing matched completed clips/outputs'], differences={})
+    for kind in ('raw', 'output'):
+        keys = sorted(k for k in reference if k[1] == kind)
+        if not keys:
+            return dict(passed=False, reasons=['Missing raw or tracked comparison'], differences={})
+        for metric in ('localization_f1', 'localization_recall', 'side_f1', 'side_recall'):
+            delta = np.array([observed[k][metric] - reference[k][metric] for k in keys], float)
+            if not np.isfinite(delta).all():
+                reasons.append(f'{kind}/{metric}: unavailable score')
+                continue
+            average, worst = float(delta.mean()), float(delta.min())
+            differences[f'{kind}/{metric}'] = dict(mean_delta=average, worst_clip_delta=worst,
+                                                 worst_clip=keys[int(delta.argmin())][0])
+            macro_limit = margins['maximum_macro_f1_drop' if metric.endswith('f1') else 'maximum_macro_recall_drop']
+            if average < -macro_limit - 1e-12:
+                reasons.append(f'{kind}/{metric}: macro loss exceeds {macro_limit}')
+            if metric.endswith('f1') and worst < -margins['maximum_per_clip_f1_drop'] - 1e-12:
+                reasons.append(f'{kind}/{metric}: clip loss exceeds {margins["maximum_per_clip_f1_drop"]}')
+    return dict(passed=not reasons, reasons=reasons, differences=differences)
+
+
+def summarize_performance_study(settings, output):
+    """Report all A1 attempts; select only after the full queue has terminated."""
+    output = Path(output)
+    directory = output / 'a1'
+    queue = json.loads((directory / 'queue.json').read_text())
+    if queue['status'] not in ('completed', 'completed_with_failures'):
+        raise ValueError('A1 queue is not terminal; keep observing its live process, do not select early')
+    variants = ['native-b1', 'separate-b1'] + [f'memory-b{b}' for b in (1, 8, 16, 32, 64)]
+    expected = {(c['sequence_id'], name) for c in settings['clips'] for name in variants}
+    actual = [(r['sequence_id'], r['configuration']) for r in queue['trials']]
+    if set(actual) != expected or len(actual) != len(expected) or any(r['status'] == 'running' for r in queue['trials']):
+        raise ValueError('A1 queue does not account for every configured trial exactly once')
+    metrics = {name: score_runs(settings, output, 'a1/' + name) for name in variants}
+    baseline = metrics['native-b1']
+    if len(baseline) != 2 * len(settings['clips']) or any(r['status'] != 'completed' for r in baseline):
+        raise ValueError('Native baseline is incomplete; no accuracy-preserving selection is established')
+    rows, checks = [], {}
+    for name in variants:
+        checks[name] = accuracy_equivalence(metrics[name], baseline, settings['a1_equivalence'])
+        raw = [r for r in metrics[name] if r.get('kind') == 'raw' and r['status'] == 'completed']
+        tracked = [r for r in metrics[name] if r.get('kind') == 'output' and r['status'] == 'completed']
+        trials = [r for r in queue['trials'] if r['configuration'] == name]
+        if any(t['status'] != 'completed' or t['returncode'] != 0 for t in trials):
+            checks[name]['passed'] = False
+            checks[name]['reasons'].append('At least one queue process failed')
+        row = dict(configuration=name, completed_clips=len(raw), attempted_clips=len(trials),
+                   accuracy_preserved=checks[name]['passed'],
+                   all_attempt_process_wall_s=sum(r['process_wall_s'] for r in trials))
+        if raw:
+            frames = sum(r['frame_count'] for r in raw)
+            for prefix, records in [('raw', raw), ('tracked', tracked)]:
+                for metric in ('localization_f1', 'localization_recall', 'side_f1', 'side_recall'):
+                    values = [r[metric] for r in records]
+                    row[f'{prefix}_{metric}_mean'] = float(np.mean(values))
+                    row[f'{prefix}_{metric}_median'] = float(np.median(values))
+            for metric in ('detection_fps', 'association_fps', 'inference_fps', 'total_wall_s', 'total_with_extraction_s'):
+                values = [r[metric] for r in raw]
+                row[metric + '_mean'] = float(np.mean(values))
+                row[metric + '_median'] = float(np.median(values))
+            for label, seconds in [('detection', 'detection_s'), ('association', 'association_s'), ('combined', 'inference_s')]:
+                row[label + '_throughput_fps'] = frames / sum(r[seconds] for r in raw)
+            row['completed_total_with_extraction_s'] = sum(r['total_with_extraction_s'] for r in raw)
+            row['completed_end_to_end_fps'] = frames / row['completed_total_with_extraction_s']
+            row['maximum_allocated_gib'] = max(r['peak_allocated_bytes'] for r in raw) / 2**30
+        rows.append(row)
+    eligible = [r for r in rows if r['accuracy_preserved']]
+    selected = max(eligible, key=lambda r: (r['detection_throughput_fps'], r['combined_throughput_fps']))
+    chosen = selected['configuration']
+    mode, batch = chosen.rsplit('-b', 1)
+    choice = dict(configuration=chosen, mode=mode, batch_size=int(batch), detector=settings['detector'],
+                  pixel_source='native HaWoR JPEG extraction',
+                  selection_rule='Highest aggregate warm detection throughput among all-clip accuracy-preserving configurations; combined throughput breaks ties.',
+                  evidence='a1/comparison.json', limitations='Twenty development clips; shared GPU; four CPU threads; excludes full reconstruction.')
+    write_json(directory / 'best_wilor.json', choice, overwrite=True)
+    write_json(directory / 'comparison.json', dict(rows=rows, accuracy_checks=checks, selected=choice), overwrite=True)
+    fields = list(dict.fromkeys(key for row in rows for key in row))
+    with (directory / 'comparison.csv').open('w') as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    def pair(row, key):
+        return f'{row[key+"_mean"]:.3f} / {row[key+"_median"]:.3f}' if key+'_mean' in row else 'unavailable'
+    lines = ['# A1 detection performance', '', f'Selected: **{chosen}**. {choice["selection_rule"]}', '',
+             'Means and medians weight clips equally. Failures remain in attempt counts; incomplete variants cannot be selected.', '',
+             '| Configuration | Complete / attempted | Raw side F1 mean / median | Tracked side F1 mean / median | Accuracy preserved |',
+             '| --- | ---: | ---: | ---: | --- |']
+    for row in rows:
+        lines.append(f'| {row["configuration"]} | {row["completed_clips"]} / {row["attempted_clips"]} | {pair(row,"raw_side_f1")} | {pair(row,"tracked_side_f1")} | {row["accuracy_preserved"]} |')
+    lines += ['', '| Configuration | Detection FPS mean / median | Association FPS mean / median | Combined FPS mean / median | Total seconds mean / median* | Peak allocated GiB |',
+              '| --- | ---: | ---: | ---: | ---: | ---: |']
+    for row in rows:
+        lines.append(f'| {row["configuration"]} | {pair(row,"detection_fps")} | {pair(row,"association_fps")} | {pair(row,"inference_fps")} | {pair(row,"total_with_extraction_s")} | {row.get("maximum_allocated_gib",0):.2f} |')
+    lines += ['', '*Total includes measured loading, warm-up, upfront decode, inference/association and output serialization plus separately measured native JPEG extraction. Interpreter/import startup is separately included in queue process times. This is detection/tracking, not the complete HaWoR pipeline.', '',
+              'Native/separate detector time includes per-frame JPEG reads; memory-mode reads are upfront. Native tracking is the installed TrackTrack pose-task path. All runs use four Torch/OpenCV CPU threads; other applications share the GPU.', '',
+              'Full aggregate throughput, per-clip values and accuracy-gate deltas are in comparison.csv/json and each variant’s metrics.csv. A2–A5/B1 remain separate required comparisons.', '']
+    (directory / 'comparison.md').write_text('\n'.join(lines))
+    return choice
+
+
+def run_alternative_study(settings, settings_path, output, project_root):
+    """A2 uses the finalized A1 raw detections; new detectors run sequentially."""
+    from egocentric_pipeline.tracking.alternative_detectors import handflow_selection
+
+    output, project_root = Path(output), Path(project_root)
+    selection = json.loads((output/'a1/best_wilor.json').read_text())
+    if json.loads((output/'a1/queue.json').read_text())['status'] not in ('completed', 'completed_with_failures'):
+        raise ValueError('A2 requires a terminal A1 queue and its verified selection')
+    directory = output/'a2'
+    directory.mkdir(parents=True, exist_ok=False)
+    queue = dict(status='running', started_at=datetime.now(timezone.utc).isoformat(), trials=[], wilor=selection)
+    write_json(directory/'queue.json', queue)
+    for clip in settings['clips']:
+        sequence = clip['sequence_id']
+        source = output/'a1'/selection['configuration']/sequence
+        source_report = json.loads((source/'run.json').read_text())
+        with np.load(source/'detections.npz') as data:
+            raw = data['raw']
+        for method in ('wilor', 'handflow'):
+            destination = directory/method/sequence
+            destination.mkdir(parents=True)
+            tick = time.perf_counter()
+            config = settings['alternative_detectors']['handflow']
+            selected = raw.copy() if method == 'wilor' else handflow_selection(raw, config['source'], config['conflict_iou'])
+            elapsed = time.perf_counter()-tick
+            np.savez_compressed(destination/'detections.npz', raw=selected, output=selected,
+                                frame_index=np.arange(settings['frame_count']))
+            seconds = source_report['detection_s']+elapsed
+            report = {**source_report, 'method':method, 'source_run':str(source), 'postprocess_s':elapsed,
+                      'inference_s':seconds, 'detection_s':seconds, 'inference_fps':settings['frame_count']/seconds,
+                      'detection_fps':settings['frame_count']/seconds, 'association_s':0., 'association_fps':None,
+                      'total_wall_s':source_report['total_wall_s']-source_report['association_s']+elapsed,
+                      'total_with_extraction_s':source_report['total_with_extraction_s']-source_report['association_s']+elapsed,
+                      'timing_note':'Reuse measured A1 detection. Derived total subtracts measured association and adds measured selection; no GPU rerun.'}
+            write_json(destination/'run.json', report)
+            queue['trials'].append(dict(sequence_id=sequence, configuration=method, status='completed',
+                                        source_run=str(source), postprocess_wall_s=elapsed))
+        for method in ('100doh', 'egohos'):
+            python = project_root/('.venv-egohos/bin/python' if method == 'egohos' else '.conda/envs/hawor/bin/python')
+            log = directory/f'{sequence}-{method}.log'
+            command = [str(python), str(project_root/'scripts/benchmark_detection.py'), 'alternative',
+                       '--settings', str(Path(settings_path).resolve()), '--output', str(output.resolve()),
+                       '--sequence', sequence, '--run-name', 'a2/'+method, '--method', method]
+            trial = dict(sequence_id=sequence, configuration=method, status='running', log=str(log),
+                         started_at=datetime.now(timezone.utc).isoformat())
+            queue['trials'].append(trial)
+            write_json(directory/'queue.json', queue, overwrite=True)
+            tick = time.perf_counter()
+            with log.open('w') as stream:
+                result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, cwd=project_root)
+            trial.update(status='completed' if result.returncode == 0 else 'failed', returncode=result.returncode,
+                         process_wall_s=time.perf_counter()-tick, ended_at=datetime.now(timezone.utc).isoformat())
+            write_json(directory/'queue.json', queue, overwrite=True)
+            print(f'{sequence} {method}: {trial["status"]} ({trial["process_wall_s"]:.1f}s)', flush=True)
+    queue.update(status='completed' if all(t['status'] == 'completed' for t in queue['trials']) else 'completed_with_failures',
+                 ended_at=datetime.now(timezone.utc).isoformat())
+    write_json(directory/'queue.json', queue, overwrite=True)
+    summarize_alternative_study(settings, output)
+
+
+def summarize_alternative_study(settings, output):
+    directory = Path(output)/'a2'
+    queue = json.loads((directory/'queue.json').read_text())
+    if queue['status'] not in ('completed', 'completed_with_failures'):
+        raise ValueError('A2 queue is not terminal')
+    rows = []
+    for method in ('wilor', 'handflow', '100doh', 'egohos'):
+        metrics = score_runs(settings, output, 'a2/'+method)
+        completed = [r for r in metrics if r['status'] == 'completed' and r['kind'] == 'raw']
+        row = dict(method=method, completed_clips=len(completed), expected_clips=len(settings['clips']))
+        for metric in ('localization_f1', 'side_f1', 'localization_recall', 'handedness_accuracy',
+                       'mean_matched_iou', 'longest_missed_run_frames', 'duplicate_detections',
+                       'detection_fps', 'total_with_extraction_s'):
+            values = [r[metric] for r in completed if r[metric] is not None]
+            row[metric+'_mean'] = float(np.mean(values)) if values else None
+            row[metric+'_median'] = float(np.median(values)) if values else None
+        rows.append(row)
+    write_json(directory/'comparison.json', rows, overwrite=True)
+    with (directory/'comparison.csv').open('w') as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
 def render_screening(settings, output, run_name):
     """Contact sheet at fixed first/middle/last frames, plus worst detected frame."""
     from PIL import Image, ImageDraw

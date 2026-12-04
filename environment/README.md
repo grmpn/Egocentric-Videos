@@ -305,6 +305,38 @@ also needs `collect2`, `lto-wrapper`, and `liblto_plugin.so` from the matching s
 GCC 11 directory; link these files when using the extracted G++ package. The
 extension build and package compatibility check succeeded on 2026-11-20.
 
+## HOT3D detector study additions
+
+The [detection study](../knowledge/wiki/experiments/detection-tracking-slam-study.md)
+pins source/checkpoint locations in `configs/experiments/detection_study.json`.
+100DoH reuses the HaWoR runtime. Clone `ddshan/hand_object_detector` into
+`external/hand_object_detector`, check out `e6eec712a498ec7844b97893c8d012cea1a71e09`,
+and apply HuRo's linked compatibility patch. From its `lib/` directory build with
+the extracted GCC 11 described above, `CUDA_HOME=/usr/local/cuda-11.7`,
+`TORCH_CUDA_ARCH_LIST=8.6+PTX`, `FORCE_CUDA=1`, `MAX_JOBS=4`, and the absolute
+HaWoR Python path: `python setup.py build_ext --inplace`. The patch updates
+Torch C++ types and build discovery; it does not change detector behavior.
+Download HuRo's released `faster_rcnn_1_8_132028.pth` to the configured path;
+the release MD5 is recorded alongside its URL.
+
+EgoHOS needs Torch 1.11 / MMCV 1.6, so use an isolated Python 3.10 environment:
+
+```bash
+UV_CACHE_DIR="$PWD/data/cache/uv" uv venv --python .conda/envs/hawor/bin/python .venv-egohos
+UV_CACHE_DIR="$PWD/data/cache/uv" uv pip install --python .venv-egohos/bin/python -r environment/egohos-requirements.txt
+```
+
+Clone `owenzlz/EgoHOS` into `external/EgoHOS` at
+`cd9bdf427ef1d94582334ebba4188d5aa18433e7`. Use the upstream public checkpoint
+archive (Drive file `1DEJBeQ3cR1q7cjjzwDUIQVSoptT-y9U7`) and extract the configured
+hand, contact-boundary and first-order-object directories under
+`data/models/egohos/work_dirs/`. The adapter imports this checkout directly.
+No checkpoint, external checkout or licensed MANO asset is committed.
+
+On 2026-12-04, 100DoH's strict checkpoint load, CPU NMS/ROIAlign, EgoHOS imports
+and all three strict checkpoint loads passed. GPU adapter validation remains
+pending; local evidence is in `outputs/detection-study/logs/setup/`.
+
 ## TACO hand benchmark environments
 
 HaWoR uses its maintained Conda environment; gravity and scoring use

@@ -14,6 +14,9 @@
 /external/EgoHSI3R/
 /external/PerspectiveFields/
 /external/g3t/
+/external/EgoHOS/
+/external/hand_object_detector/
+/.venv-egohos/
 /.venv-infinihand/
 /.venv-egohsi3r/
 /.venv-amb3r/

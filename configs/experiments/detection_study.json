@@ -246,7 +246,47 @@
     },
     "egohos": {
       "url": "https://github.com/owenzlz/EgoHOS",
-      "status": "source inspected; runtime not prepared"
+      "status": "released runtime and checkpoints installed; GPU inference pending",
+      "revision": "cd9bdf427ef1d94582334ebba4188d5aa18433e7"
+    },
+    "100doh": {
+      "url": "https://github.com/ddshan/hand_object_detector",
+      "revision": "e6eec712a498ec7844b97893c8d012cea1a71e09",
+      "compatibility_patch": "https://github.com/3587jjh/HuRo/blob/aeaae17f0fd51cc325b030bbef79ceb68a25199e/submodules_patches/100doh.patch",
+      "checkpoint_url": "https://github.com/3587jjh/HuRo/releases/download/assets/faster_rcnn_1_8_132028.pth",
+      "checkpoint_md5": "f0b494c2d38f8773cef15f2573dced45"
+    }
+  },
+  "alternative_detectors": {
+    "handflow": {
+      "source": "external/HandFlow",
+      "conflict_iou": 0.7
+    },
+    "100doh": {
+      "source": "external/hand_object_detector",
+      "checkpoint": "data/models/100doh/faster_rcnn_1_8_132028.pth",
+      "confidence": 0.5
+    },
+    "egohos": {
+      "source": "external/EgoHOS",
+      "minimum_component_area_px": 16,
+      "models": {
+        "hands": {
+          "config": "data/models/egohos/work_dirs/seg_twohands_ccda/seg_twohands_ccda.py",
+          "checkpoint": "data/models/egohos/work_dirs/seg_twohands_ccda/best_mIoU_iter_56000.pth",
+          "output_directory": "pred_twohands"
+        },
+        "contact": {
+          "config": "data/models/egohos/work_dirs/twohands_to_cb_ccda/twohands_to_cb_ccda.py",
+          "checkpoint": "data/models/egohos/work_dirs/twohands_to_cb_ccda/best_mIoU_iter_76000.pth",
+          "output_directory": "pred_cb"
+        },
+        "objects": {
+          "config": "data/models/egohos/work_dirs/twohands_cb_to_obj1_ccda/twohands_cb_to_obj1_ccda.py",
+          "checkpoint": "data/models/egohos/work_dirs/twohands_cb_to_obj1_ccda/best_mIoU_iter_34000.pth",
+          "output_directory": "pred_obj1"
+        }
+      }
     }
   }
 }

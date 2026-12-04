@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage', choices=['prepare', 'pixels', 'infer', 'score', 'render', 'a1'])
+    parser.add_argument('stage', choices=['prepare', 'pixels', 'infer', 'alternative', 'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report'])
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
     parser.add_argument('--run-name', default='screen-b8')
@@ -20,13 +20,28 @@ def main():
     parser.add_argument('--mode', choices=['memory', 'native', 'separate'], default='memory')
     parser.add_argument('--native-pixels', action='store_true', help='Use matched HaWoR JPEG images for A1')
     parser.add_argument('--batch-size', type=int, choices=[1, 8, 16, 32, 64], default=8)
+    parser.add_argument('--method', choices=['100doh', 'egohos'])
+    parser.add_argument('--objects', action='store_true', help='Also run the EgoHOS contact/object cascade')
     args = parser.parse_args()
     settings = json.loads(args.settings.read_text())
     if args.sequence:
         settings['clips'] = [c for c in settings['clips'] if c['sequence_id'] == args.sequence]
         if not settings['clips']:
             parser.error('Sequence is not in the configured selection')
-    if args.stage == 'a1':
+    if args.stage in ('a2', 'a2-report'):
+        if args.sequence:
+            parser.error('A2 comparison requires the complete frozen collection')
+        from egocentric_pipeline.evaluation.detection_study import run_alternative_study, summarize_alternative_study
+        if args.stage == 'a2':
+            run_alternative_study(settings, args.settings, args.output, ROOT)
+        else:
+            summarize_alternative_study(settings, args.output)
+    elif args.stage == 'a1-report':
+        if args.sequence:
+            parser.error('A1 selection requires the complete frozen collection')
+        from egocentric_pipeline.evaluation.detection_study import summarize_performance_study
+        print(summarize_performance_study(settings, args.output))
+    elif args.stage == 'a1':
         if args.sequence:
             parser.error('The A1 queue uses the complete frozen selection')
         from egocentric_pipeline.evaluation.detection_study import run_performance_study
@@ -37,6 +52,18 @@ def main():
     elif args.stage == 'pixels':
         from egocentric_pipeline.evaluation.detection_study import prepare_pixels
         prepare_pixels(settings, args.output)
+    elif args.stage == 'alternative':
+        if args.method is None:
+            parser.error('Alternative inference requires --method')
+        from egocentric_pipeline.tracking.alternative_detectors import run_100doh, run_egohos
+        for clip in settings['clips']:
+            function = run_100doh if args.method == '100doh' else run_egohos
+            report = function(Path(clip['prepared_metadata']).parent/'rgb.mp4',
+                              args.output/'inputs'/clip['sequence_id']/'images',
+                              args.output/args.run_name/clip['sequence_id'],
+                              settings['alternative_detectors'][args.method], settings['frame_count'],
+                              **({'objects': args.objects} if args.method == 'egohos' else {}))
+            print(clip['sequence_id'], report['status'], report['inference_fps'], flush=True)
     elif args.stage == 'infer':
         from egocentric_pipeline.tracking.detection_experiment import run_wilor
         for clip in settings['clips']:
