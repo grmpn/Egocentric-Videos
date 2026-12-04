@@ -192,7 +192,7 @@ to remove and must be reported as such.
 Four refinement checks plus the three association checks
 [pass](../../../outputs/detection-study/logs/identity-association-tests-final.log),
 including exact unrefined output preservation and charging cached segmentation
-in the actual evaluation entry point. A4 collection results remain pending.
+in the actual evaluation entry point. A4 is [complete](#a4-completed-result).
 
 ## Source identification
 
@@ -412,6 +412,43 @@ consequences of fixed side IDs honestly: track voting may be redundant.
 `logs/a3-collection-audit.log` and reviewed sheets under
 `a3/{native,highest,highest-bidirectional}/{clip-003163,clip-002881}/review-output.jpg`
 provide the evidence. Association FPS excludes detection, loading and reconstruction.
+
+
+## A4 completed result
+
+The seven cumulative variants completed on all twenty clips. **No refinement**
+is selected under the declared accuracy/speed tolerance. Highest-per-side IDs
+already encode the predicted side: majority and confidence-weighted voting change
+no observations. Conflict handling removes 27 observations across six clips and
+improves side F1 by 0.001416, inside the predeclared 0.002 quality tolerance.
+Reverse identity and short-track filtering add no changes.
+
+| Configuration | Side F1 / IDF1 mean / median | Detection + association + refinement seconds mean / median |
+| --- | --- | --- |
+| None | .9040 / .9725 | 1.273 / 1.270 |
+| Majority | .9040 / .9725 | 1.280 / 1.277 |
+| Weighted | .9040 / .9725 | 1.280 / 1.277 |
+| Weighted + conflicts | .9054 / .9725 | 1.292 / 1.292 |
+| + reverse identity | .9054 / .9725 | 1.477 / 1.478 |
+| + short-track filtering | .9054 / .9725 | 1.476 / 1.476 |
+| + EgoHOS validation | .2998 / .2500 | 17.889 / 17.903 |
+
+These warm stage costs include required cached neural inference; full loading and
+extraction costs are separately reported. Side F1 and IDF1 coincide for these fixed
+side IDs. Segmentation containment removes 3,955 additional observations, including
+valid hands, because full native masks extend beyond hand-only boxes. The rejected
+variant's clip-003163 output sheet was inspected. This result is specific to the
+selected association and configured containment threshold.
+
+The selected empty configuration has no component to remove. An explicit
+leave-one-out comparison of the strongest nonempty candidate (weighted + conflicts)
+was also executed: removing voting preserves .9054 side F1; removing conflicts
+returns .9040. The added candidate does not change selection. See
+[ablation evidence](../../../outputs/detection-study/a4/ablation-best-nonempty.json),
+[all means/medians](../../../outputs/detection-study/a4/comparison.csv),
+[selected settings](../../../outputs/detection-study/a4/best_refinement.json) and
+`logs/a4-observation-audit.log`. The A5 optimized and refined branches consequently
+use the same selected detector/association settings; both requested branches will run.
 
 
 B1 collection orchestration is prepared (not executed). It waits for terminal A5
