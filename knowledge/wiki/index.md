@@ -13,6 +13,8 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Plans
 
+- [Gravity benchmark Experiments 2A and 2B](plans/gravity-benchmark-experiments-2a-2b.md) — draft revision 1: focal-prior GeoCalib uncertainty calibration and hybrid selection on twenty development clips, with participant-grouped evaluation; awaiting approval.
+
 - [Gravity benchmark Experiments 3 and 4](plans/gravity-benchmark-experiments-3-4.md) — fulfilled: twenty-clip EDINA sampling/aggregation study; relative 100-frame equivalence, substantial validation failures and adaptive stopping rejected.
 
 - [Gravity benchmark Experiment 1](plans/gravity-benchmark-experiment-1.md) — completed historical five-model comparison using frozen HOT3D GT; G3T blocked, production unchanged.

@@ -5,6 +5,40 @@ HaWoR remains the hand reconstruction model. Production gravity alignment is
 unchanged. The five public HOT3D clips are preliminary engineering evidence,
 not a generalization test.
 
+## Experiments 2A/2B planning — 2026-12-04
+
+The user requested uncertainty calibration and hybrid model selection after the
+Experiments 3/4 failures and targeted GeoCalib follow-up. [Draft revision 1](../plans/gravity-benchmark-experiments-2a-2b.md)
+awaits approval; no new inference or uncertainty/hybrid experiment has run.
+For this study, **all twenty previously inspected clips are development data**.
+Their historical five/fifteen split remains part of Experiments 3/4 evidence only.
+The proposed evaluation holds out each of nine participants, including all their
+clips and sampling schedules, with method/threshold selection confined to training.
+
+The [read-only planning audit](../../../outputs/gravity-benchmark/experiment-2a-uncertainty-calibration/logs/planning-preflight.json)
+verified 3,000 EDINA records and 1,200 reusable focal-prior GeoCalib records from
+eight clips; 1,800 GeoCalib frames remain. Frame identities, timestamps, camera
+vectors, positive inference times, focal/revision compatibility and native
+uncertainty/covariance consistency pass. Maximum uncertainty reconstruction
+difference is 5.80e-8 radians; existing cached angular errors agree with HOT3D
+rotations within 1.45e-12 degrees. Checked historical cache bytes are unchanged.
+This is compatibility evidence, not calibration or a new model ranking.
+
+Integration details established by inspection:
+
+- The pinned implementation computes inverse-Hessian covariance in roll/pitch
+  coordinates (rad²); the gravity uncertainty is the square root of its largest
+  eigenvalue. This coordinate-space quantity is not automatically isotropic
+  angular-error variance. Weighting needs a stated geometrical interpretation,
+  floors/caps and empirical evaluation; no correctness probability follows.
+- Five original reference archives lack nanosecond timestamps. The initial audit
+  stopped at that assumption; the corrected audit uses canonical prepared
+  `source_mapping.npz` for every clip and cross-checks reference timestamps where
+  present. The failure and correction are recorded in the audit.
+- The three follow-up GeoCalib caches lack embedded GT fields; evaluation can join
+  existing references without mutating historical caches. The current benchmark
+  runner always computes sharpness, requiring an opt-out before new inference.
+
 ## Experiments 3/4 outcome — 2026-12-03
 
 The [approved revision 1 plan](../plans/gravity-benchmark-experiments-3-4.md) is
