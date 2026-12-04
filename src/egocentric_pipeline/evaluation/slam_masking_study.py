@@ -120,7 +120,8 @@ def prepare_mask_inputs(settings, study, sequence, detector):
             preparation_s += boxes_s
         methods[method] = dict(area_fraction=float(mask.mean()), mask_array_preparation_s=preparation_s,
             required_model_wall_s=costs[method],
-            pipeline_mask_preparation_s=None if costs[method] is None else costs[method]+preparation_s)
+            pipeline_mask_preparation_s=0. if method == 'none' else
+                None if costs[method] is None else costs[method]+preparation_s)
         preview = image.copy()
         color = [80, 255, 0] if method.startswith('gt-') else [220, 60, 240]
         preview[mask[review_frame]] = (preview[mask[review_frame]]*.6+np.array(color)*.4).astype(np.uint8)
@@ -131,7 +132,7 @@ def prepare_mask_inputs(settings, study, sequence, detector):
                                                               np.concatenate(previews[5:], axis=1)]))
     write_json(destination/'run.json', dict(status='completed', sequence_id=sequence, detector=detection_report,
         methods=methods, oracle_preparation_wall_s=oracle_report['total_wall_s'], review_frame=review_frame,
-        timing_note='Derived mask pipeline cost includes all required measured model costs and mask-array preparation. Already-required EgoHOS hands are not charged twice. Oracle preparation is separate and is not a deployable pipeline cost. Shared JPEG extraction excluded.'))
+        timing_note='Derived mask pipeline cost includes required model costs and mask-array preparation. The no-mask diagnostic array is not consumed by SLAM and incurs no pipeline preparation charge. Already-required EgoHOS hands are not charged twice. Oracle preparation is separate and is not a deployable pipeline cost. Shared JPEG extraction excluded.'))
 
 
 def motion_groups(motion):
@@ -169,7 +170,9 @@ def score_masking_study(settings, study):
                     total_wall_s=run['total_wall_s'] if process_wall_s is None else process_wall_s,
                     wall_time_scope='full process' if process_wall_s is not None else 'reported SLAM trial only',
                     mask_area_fraction=run['mask_area_fraction'],
-                    mask_preparation_s=preparation['methods'][method]['pipeline_mask_preparation_s'])
+                    # Older preparation receipts include writing an unused zero-mask
+                    # diagnostic. The unmasked runner never consumes that artifact.
+                    mask_preparation_s=0. if method == 'none' else preparation['methods'][method]['pipeline_mask_preparation_s'])
                 if row['mask_preparation_s'] is not None:
                     row['derived_mask_plus_slam_wall_s'] = row['mask_preparation_s']+row['total_wall_s']
                 for alignment, result in metrics['modes'].items():

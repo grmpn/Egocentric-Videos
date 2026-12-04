@@ -345,12 +345,21 @@ rotation, yielding ten clips in each high/low group. The reviewed
 all masking results; “low” is relative to this collection.
 Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
 including cost deduplication, exact mask support and failed-run denominators.
-The first cached-hand object cascade and fresh native-mask GPU paths are being
-checked as preparation completes; no B1 SLAM result is available yet.
+The first cached-hand GPU cascade passed: 150 aligned contact masks and 150
+object masks with the released label ranges, reusing completed A2 hands. All ten
+real mask arrays pass frame/shape/dtype, subset/union and native-source parity
+checks (`logs/b1-first-mask-audit.log`). The first
+[ten-mask review](../../../outputs/detection-study/b1/masks/clip-002772/review.jpg)
+was inspected. Fresh native-mask inference for clips outside A5 still awaits
+its queued GPU run; no B1 SLAM result is available yet.
 
 A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
 including interpreter/import startup. Internal pipeline timing remains separately
-reported; mask preparation is charged as documented above. Fifteen focused checks
+reported; mask preparation is charged as documented above. The unmasked runner
+never consumes the saved zero-mask diagnostic, so its preparation charge is zero.
+The final scorer also corrects this cost for early preparation receipts while
+retaining their actual diagnostic-writing measurements. Three focused checks
+pass in `logs/b1-no-mask-cost-tests.log`. Fifteen focused checks
 pass in `logs/resume-and-timing-tests-final.log`, covering A2 interruption recovery,
 report timing, mask dependencies and reconstruction boundaries. Detection review
 supports raw, output and track observations on the matched JPEG pixels; track IDs

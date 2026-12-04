@@ -50,6 +50,7 @@ def test_mask_preparation_does_not_double_charge_required_hand_segmentation(tmp_
     assert 15 <= report['methods']['hands']['required_model_wall_s'] < 16
     assert 19 <= report['methods']['hands-objects']['required_model_wall_s'] < 20
     assert report['methods']['gt-hands']['pipeline_mask_preparation_s'] is None
+    assert report['methods']['none']['pipeline_mask_preparation_s'] == 0.
     with np.load(destination/'hands.npz') as data:
         assert data['mask'].dtype == bool and data['mask'].sum() == 9
     with np.load(destination/'hands-arms.npz') as data:
@@ -80,6 +81,8 @@ def test_motion_strata_and_collection_summary_retain_failures(tmp_path):
     boxes = next(row for row in report['summaries'] if row['group'] == 'all' and row['method'] == 'boxes')
     assert boxes['completed_clips'] == 3 and boxes['expected_clips'] == 4
     assert boxes['total_wall_s_mean'] == 12.5 and boxes['derived_mask_plus_slam_wall_s_mean'] == 14.5
+    unmasked = next(row for row in report['summaries'] if row['group'] == 'all' and row['method'] == 'none')
+    assert unmasked['mask_preparation_s_mean'] == 0. and unmasked['derived_mask_plus_slam_wall_s_mean'] == 12.5
     assert report['paired_ate_difference_m']['boxes']['se3']['clips'] == 3
     assert report['paired_ate_difference_m']['boxes']['se3']['mean'] == -.5
 
