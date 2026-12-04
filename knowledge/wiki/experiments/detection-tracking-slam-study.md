@@ -252,7 +252,7 @@ including failed subprocess accounting and refusing an existing run destination.
 The corrected 140-trial queue completed; its [log](../../../outputs/detection-study/logs/a1-queue.log) is retained.
 
 
-## A5/B1 preparation (not downstream results)
+## A5 reconstruction and oracle-mask contracts
 
 The shared trajectory evaluator now supports `alignment_mode=initial_se3`: one
 proper rigid transform over both wrists in the fixed first second, with scale
@@ -288,7 +288,8 @@ geometry exporter is reused. Every trial starts with fresh native JPEG extractio
 all branches exclude the same already-prepared RGB rectification. The GT branch
 alone reads reference boxes/sides. Detector loading/warmup, association, optional
 fresh EgoHOS, reconstruction and export are timed, with device-wide resource
-monitoring explicitly including other applications. No result is available yet.
+monitoring explicitly including other applications. Two pilots are verified below;
+the matched collection is running.
 The five-clip queue expands by three worst-screened remaining clips if optimized
 or refined wrist-error paired bootstrap intervals include zero or fewer than five
 pairs complete. Intervals are descriptive on selected development clips.
@@ -323,6 +324,36 @@ All twenty real source timestamp mappings also passed exact-GT scoring
 2.1 ms sensor jitter; nominal 15/30-frame RPE now reports actual interval ranges
 and permits quarter-frame jitter while rejecting missing/duplicate-frame gaps.
 No B1 SLAM result or mask recommendation is available yet.
+
+
+B1 collection orchestration is prepared (not executed). It waits for terminal A5
+and a reviewed practical selection in `a5/best_reconstruction.json`; GT cannot
+become the predicted-box source. It reuses A2 hand masks for fresh EgoHOS contact/
+object inference, and completed A5 native masks where available. Remaining native
+masks use A1 native detections and the unchanged HaWoR hand estimator. Required
+model costs remain charged, including dependencies used through cached outputs;
+EgoHOS hands already required by identity refinement are not charged twice.
+
+Each clip gets all ten compact boolean NPZ masks, cost/area records and a labeled
+review sheet. The 200 fresh SLAM trials rotate method order by clip. Tables retain
+failures, whole-collection means/medians and independent median splits for GT
+camera translation and rotation, plus paired ATE differences from native masks.
+Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
+including cost deduplication, exact mask support and failed-run denominators.
+The new cached-hand object cascade and full B1 GPU queue still need execution.
+
+A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
+including interpreter/import startup. Internal pipeline timing remains separately
+reported; mask preparation is charged as documented above. Fifteen focused checks
+pass in `logs/resume-and-timing-tests-final.log`, covering A2 interruption recovery,
+report timing, mask dependencies and reconstruction boundaries. Detection review
+supports raw, output and track observations on the matched JPEG pixels; track IDs
+are labeled. `a1/memory-b64/clip-003163/review-output.jpg` was visually inspected.
+
+The existing wrist plot supports explicit first-second SE(3) labels without gravity
+or scale fitting; its exact-GT check was rendered and inspected (`logs/se3-plot-check.png`).
+HuRo/ego2robot adapters also accepted two real clip inputs and satisfied the native
+track boundary (`logs/published-refinement-real-input-check.log`); the A5 collection result remains pending.
 
 
 ## A1 completed result
@@ -451,31 +482,28 @@ returns .9040. The added candidate does not change selection. See
 use the same selected detector/association settings; both requested branches will run.
 
 
-B1 collection orchestration is prepared (not executed). It waits for terminal A5
-and a reviewed practical selection in `a5/best_reconstruction.json`; GT cannot
-become the predicted-box source. It reuses A2 hand masks for fresh EgoHOS contact/
-object inference, and completed A5 native masks where available. Remaining native
-masks use A1 native detections and the unchanged HaWoR hand estimator. Required
-model costs remain charged, including dependencies used through cached outputs;
-EgoHOS hands already required by identity refinement are not charged twice.
+## A5 pilots and collection
 
-Each clip gets all ten compact boolean NPZ masks, cost/area records and a labeled
-review sheet. The 200 fresh SLAM trials rotate method order by clip. Tables retain
-failures, whole-collection means/medians and independent median splits for GT
-camera translation and rotation, plus paired ATE differences from native masks.
-Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
-including cost deduplication, exact mask support and failed-run denominators.
-The new cached-hand object cascade and full B1 GPU queue still need execution.
+Native and optimized full-reconstruction pilots on clip 002772 both exited zero.
+Every stage, the 150-frame source timestamp mapping and scale-one first-second
+SE(3) fit passed validation. Optimized detections match the selected A3 observations.
+Both world trajectory plots and first/middle/last RGB joint overlays were inspected.
 
-A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
-including interpreter/import startup. Internal pipeline timing remains separately
-reported; mask preparation is charged as documented above. Fifteen focused checks
-pass in `logs/resume-and-timing-tests-final.log`, covering A2 interruption recovery,
-report timing, mask dependencies and reconstruction boundaries. Detection review
-supports raw, output and track observations on the matched JPEG pixels; track IDs
-are labeled. `a1/memory-b64/clip-003163/review-output.jpg` was visually inspected.
+| Pilot | Mean-hand wrist error | Internal pipeline wall | Internal pipeline FPS |
+| --- | ---: | ---: | ---: |
+| Native | 181.82 mm | 147.68 s | 1.016 |
+| Optimized | 24.62 mm | 117.11 s | 1.281 |
 
-The existing wrist plot supports explicit first-second SE(3) labels without gravity
-or scale fitting; its exact-GT check was rendered and inspected (`logs/se3-plot-check.png`).
-HuRo/ego2robot adapters also accepted two real clip inputs and satisfied the native
-track boundary (`logs/published-refinement-real-input-check.log`); full A5 remains pending.
+The native left-hand infiller has a large visible excursion; this is absent in the
+optimized pilot. These are **single-clip pilot observations**, excluded from final
+collection timing. Collection summaries will include full subprocess wall time.
+Evidence: `logs/a5-{native,optimized}-pilot-validation.log`,
+`a5-pilot-optimized/clip-002772/trajectory-review.png`, and
+`a5-pilot-{native,optimized}-overlays.png`.
+
+The six-way matched A5 collection is now running in a managed terminal session;
+its first native trial started at 2026-12-04T22:01:23Z. Follow
+`logs/a5-managed-queue.log`, `a5/queue.json` and per-trial logs. A separate-session
+launch ended before creating any trial and is retained under
+`setup-attempts/a5-detached-start/`; it contributed no measurements. No collection
+recommendation or B1 masking result is available yet.

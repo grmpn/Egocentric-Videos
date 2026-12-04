@@ -13,7 +13,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Plans
 
-- [Detection, tracking and SLAM masking study](plans/detection-tracking-slam-study.md) — approved A1–A5 and B1 progression on HOT3D; A1 selects batch 64, A3 highest per side, A4 no refinement; A5 pilot underway.
+- [Detection, tracking and SLAM masking study](plans/detection-tracking-slam-study.md) — approved A1–A5 and B1 progression on HOT3D; A1 selects batch 64, A3 highest per side, A4 no refinement; A5 collection underway.
 
 - [Gravity benchmark Experiments 2A and 2B](plans/gravity-benchmark-experiments-2a-2b.md) — fulfilled: matched 3,000-frame uncertainty/hybrid evaluation; twelve-frame clip fallback is a validation candidate, with unresolved false confidence.
 
