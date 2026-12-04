@@ -1,0 +1,30 @@
+{
+  "dataset_config": "configs/experiments/gravity_sampling.json",
+  "model_settings": "configs/experiments/gravity_benchmark.json",
+  "reference_root": "outputs/gravity-benchmark/shared-edina",
+  "geocalib_root": "outputs/gravity-benchmark/shared-geocalib",
+  "reuse_roots": [
+    "outputs/gravity-benchmark/experiment-1-model-comparison/predictions",
+    "outputs/gravity-benchmark/experiment-4-adaptive-sampling/logs/geocalib-failure-check/predictions"
+  ],
+  "experiment2a_root": "outputs/gravity-benchmark/experiment-2a-uncertainty-calibration",
+  "experiment2b_root": "outputs/gravity-benchmark/experiment-2b-hybrid-selection",
+  "frame_counts": [6, 12, 25, 50, 150],
+  "uncertainty_thresholds_deg": [2, 5, 10, 20],
+  "policy_uncertainty_thresholds_deg": [5, 10, 20],
+  "agreement_thresholds_deg": [5, 10, 20],
+  "intermodel_thresholds_deg": [5, 10, 20],
+  "minimum_support_fraction": 0.5,
+  "frame_policy_agreement_deg": 10,
+  "dual_policy_agreement_deg": 10,
+  "uncertainty_floor_deg": 0.5,
+  "weight_cap_over_median": 10,
+  "angular_mad_multiplier": 3,
+  "mad_floor_deg": 0.1,
+  "error_thresholds_deg": [3, 5, 10, 20],
+  "uncertainty_bins_deg": [0, 1, 2, 5, 10, 20, 40, 180],
+  "validation": "leave one participant out; all twenty clips are development; train-only selection per budget; deterministic and stratified families weighted equally within each training clip",
+  "selection_objective": "lexicographically minimize all-estimate failures above 20 and 10 degrees (rejections count as failures), accepted catastrophic errors, all-estimate failures above 5 degrees, mean error with rejection penalty 90 degrees, then model invocation cost; stable candidate-order tie break",
+  "compute_sharpness": false,
+  "allow_shared_gpu": true
+}

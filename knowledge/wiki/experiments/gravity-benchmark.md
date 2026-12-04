@@ -8,8 +8,8 @@ not a generalization test.
 ## Experiments 2A/2B planning — 2026-12-04
 
 The user requested uncertainty calibration and hybrid model selection after the
-Experiments 3/4 failures and targeted GeoCalib follow-up. [Draft revision 1](../plans/gravity-benchmark-experiments-2a-2b.md)
-awaits approval; no new inference or uncertainty/hybrid experiment has run.
+Experiments 3/4 failures and targeted GeoCalib follow-up. [Revision 1](../plans/gravity-benchmark-experiments-2a-2b.md)
+was explicitly approved on 2026-12-04; implementation is in progress.
 For this study, **all twenty previously inspected clips are development data**.
 Their historical five/fifteen split remains part of Experiments 3/4 evidence only.
 The proposed evaluation holds out each of nine participants, including all their
@@ -38,6 +38,31 @@ Integration details established by inspection:
 - The three follow-up GeoCalib caches lack embedded GT fields; evaluation can join
   existing references without mutating historical caches. The current benchmark
   runner always computes sharpness, requiring an opt-out before new inference.
+
+### Implemented experiment workflow
+
+`evaluation/gravity_uncertainty.py` owns covariance-aware aggregation and GT-free
+selection; `evaluation/gravity_hybrid_experiments.py` owns matched caches,
+participant-held-out evaluation and tables. `scripts/benchmark_gravity_hybrid.py`
+provides `prepare`, `infer`, `evaluate` and `render` with the frozen
+[`gravity_hybrid.json`](../../../configs/experiments/gravity_hybrid.json).
+Existing inference now supports an optional `compute_sharpness=false`; historical
+behavior defaults to true. Production gravity code is unchanged.
+
+Weighting propagates native roll/pitch covariance into the UP tangent plane before
+using its largest eigenvalue, with a 0.5° floor and ten-times-median cap. This is a
+local variance proxy, not calibrated probability. Small policy grids are fixed
+before new inference; methods/thresholds are selected only on training participants
+for each budget. The objective counts rejects as failures and prioritizes >20°,
+>10°, accepted catastrophic errors, >5°, penalized mean error and model-call cost.
+Uniform and stratified families have equal within-clip training weight; held-out
+results are reported separately. Full-budget repeats are collapsed.
+
+Thirty focused checks passed, including finite-difference covariance propagation,
+directed aggregation, confidence floors/caps, insufficient support, vetted
+fallback, dual disagreement, frame-call costs, rejection/coverage and held-out-label
+perturbation. [Test log](../../../outputs/gravity-benchmark/experiment-2a-uncertainty-calibration/logs/contract-tests-final.log).
+Full-cache evaluation and report acceptance remain in progress.
 
 ## Experiments 3/4 outcome — 2026-12-03
 

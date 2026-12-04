@@ -92,7 +92,8 @@ def run_inference(settings, model_key, count, *, phase="full", clip_names=None):
             before = time.perf_counter()
             images = dict(read_video_frames(folder / "rgb.mp4", settings["frame_count"], indices))
             decode_s = time.perf_counter() - before
-            sharpness = {i: float(cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()) for i, im in images.items()}
+            sharpness = ({i: float(cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
+                          for i, im in images.items()} if settings.get("compute_sharpness", True) else {})
             if not warmup_done:
                 warm_images = list(images.values()) if config["backend"] == "g3t" else [images[int(indices[0])]]
                 _, cold_timing = model.predict(warm_images, focal)
@@ -125,10 +126,12 @@ def run_inference(settings, model_key, count, *, phase="full", clip_names=None):
                     up = np.asarray(row.get("up_camera"), float)
                     valid = up.shape == (3,) and np.isfinite(up).all() and np.linalg.norm(up) > 1e-8
                     row.update(model=model_key, clip_id=name, frame_index=i, timestamp_s=float(timestamps[i]),
-                               timestamp_ns=int(timestamp_ns[i]), sharpness=sharpness[i], valid=bool(valid),
+                               timestamp_ns=int(timestamp_ns[i]), valid=bool(valid),
                                inference_s=timing["inference_s"] / len(call_indices) if timing["inference_s"] is not None else None,
                                preprocessing_s=timing["preprocessing_s"] / len(call_indices) if timing["preprocessing_s"] is not None else None,
                                timing_kind="joint-call amortized" if config["backend"] == "g3t" else "individual synchronized call")
+                    if i in sharpness:
+                        row["sharpness"] = sharpness[i]
                     record["frames"].append(row)
                 if len(record["frames"]) % 50 == 0 or phase == "smoke":
                     print(f"  {name}: {len(record['frames'])}/{len(indices)}", flush=True)

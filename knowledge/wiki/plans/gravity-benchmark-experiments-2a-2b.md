@@ -1,6 +1,7 @@
 # Gravity benchmark — uncertainty calibration and hybrid selection
 
-Draft · revision 1 · 2026-12-04 · awaiting explicit approval.
+Approved · revision 1 · 2026-12-04 · user: “the plan is approved”.
+Approval event `20261204-gravity-hybrid-004` in the December log.
 Scope: user's “Gravity Estimation Benchmark — Uncertainty Calibration and Hybrid
 Model Selection”; planning event `20261204-gravity-hybrid-002` in the
 [December log](../logs/2026-12.jsonl). The full request governs required comparisons.
