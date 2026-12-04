@@ -339,6 +339,11 @@ Each clip gets all ten compact boolean NPZ masks, cost/area records and a labele
 review sheet. The 200 fresh SLAM trials rotate method order by clip. Tables retain
 failures, whole-collection means/medians and independent median splits for GT
 camera translation and rotation, plus paired ATE differences from native masks.
+The fixed GT median thresholds are 0.139800 m translation and 24.914676°
+rotation, yielding ten clips in each high/low group. The reviewed
+[scatter and labels](../../../outputs/detection-study/motion-strata.png) and
+[membership table](../../../outputs/detection-study/motion-strata.csv) precede
+all masking results; “low” is relative to this collection.
 Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
 including cost deduplication, exact mask support and failed-run denominators.
 The new cached-hand object cascade and full B1 GPU queue still need execution.
@@ -537,3 +542,13 @@ HuRo evidence is `logs/a5-huro-first-success-validation-final.log`,
 `a5/huro-overlays.png` and `a5/huro/clip-003108/trajectory-review.png`. An initial
 review invocation passed the wrong plot argument type and failed; the corrected
 invocation succeeded without changing reconstruction outputs.
+
+
+The existing hand RPE timestamp tolerance is preserved. A timing-only audit on
+all twenty complete references retains 128–135 half-second, 83–90 two-second
+and 29–30 four-second pairs before hand-validity filtering; none is empty
+(`logs/hand-rpe-timestamp-support-audit.log`). Actual per-hand support remains in
+the metric receipts. On the first two completed clips, optimized/refined input
+detections are exactly equal and mean wrist errors differ by <0.06 mm
+(`logs/a5-optimized-refined-parity-first-two.log`); these are repeats of the same
+selected algorithm, not evidence of an additional identity-refinement gain.
