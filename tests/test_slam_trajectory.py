@@ -6,6 +6,7 @@ from egocentric_pipeline.evaluation.slam_trajectory import score_slam
 
 
 def test_evo_se3_retains_scale_error_and_sim3_removes_it():
+    pytest.importorskip('evo', reason='Native SLAM scoring runs in the pinned HaWoR environment')
     times = np.arange(90)/30
     gt = np.tile(np.eye(4), (len(times), 1, 1))
     gt[:, :3, 3] = np.column_stack((np.sin(times), np.cos(times), .1*times))

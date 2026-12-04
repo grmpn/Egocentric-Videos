@@ -246,7 +246,7 @@
     },
     "egohos": {
       "url": "https://github.com/owenzlz/EgoHOS",
-      "status": "released runtime and checkpoints installed; GPU inference pending",
+      "status": "released runtime and checkpoints verified on a 150-frame GPU hand/contact/object pilot",
       "revision": "cd9bdf427ef1d94582334ebba4188d5aa18433e7"
     },
     "100doh": {

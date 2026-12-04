@@ -347,3 +347,24 @@ and [selected settings](../../../outputs/detection-study/a1/best_wilor.json).
 Selected-detector review sheets for clips 003163 and 002881 were inspected; missed
 boundary hands and overly large boxes remain visible. This is a speed selection,
 not a claim that detection failures were fixed.
+
+
+## A2 GPU pilots and collection start
+
+Both 150-frame pilots on clip 002772 exited zero and were visually reviewed.
+100DoH: warm detector 8.17 FPS, localization F1 0.851, side F1 0.816.
+EgoHOS: all three hand/contact/object stages completed; all 450 label images
+passed shape/index/label-range checks. Its native hand/forearm boxes give
+localization F1 0.253 and side F1 0.212 on this pilot. The overlay visibly includes
+forearms, matching released semantics; object segmentation can also cover more
+than the manipulated object. These are pilot observations, not collection results.
+
+Pilot evidence: `a2-pilot-100doh/clip-002772/review.jpg`,
+`a2-pilot-egohos/clip-002772/segmentation-review.jpg`, and
+`logs/a2-pilot-egohos-validation.log`. EgoHOS pilot total includes the extra
+contact/object cascade; final A2 uses only its hand model.
+
+The fresh twenty-clip A2 queue starts after these checks, using the selected A1
+batch-64 raw detections and measured HandFlow veto, plus sequential fresh 100DoH
+and EgoHOS inference. Follow `logs/a2-queue.log`, `a2/queue.json` and the live
+process handle. No A2 aggregate recommendation has been made.
