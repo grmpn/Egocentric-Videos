@@ -50,9 +50,10 @@ def run_association_clip(settings, output, sequence, *, bidirectional_method=Non
         try:
             tracks, selected, resolved = associate(raw, images, method, settings['association'])
             forward_s = time.perf_counter()-start
+            backward_tracks = np.empty((0, 8))
             if bidirectional_method:
                 tick = time.perf_counter()
-                _, backward, _ = associate(raw, images, method, settings['association'], reverse=True)
+                backward_tracks, backward, _ = associate(raw, images, method, settings['association'], reverse=True)
                 # Fuse unique-per-frame observations so native fallback duplicates
                 # cannot inflate shared-track support.
                 tracks, mapping = merge_bidirectional(selected, backward,
@@ -61,7 +62,7 @@ def run_association_clip(settings, output, sequence, *, bidirectional_method=Non
                 selected = highest_per_side(tracks)
                 report.update(reverse_and_merge_s=time.perf_counter()-tick, reverse_id_mapping=mapping)
             seconds = time.perf_counter()-start
-            np.savez_compressed(destination/'detections.npz', raw=raw, tracks=tracks, output=selected,
+            np.savez_compressed(destination/'detections.npz', raw=raw, tracks=tracks, output=selected, backward_tracks=backward_tracks,
                                 frame_index=np.arange(settings['frame_count']))
             detection_s = source_report['detection_s']
             report.update(status='completed', resolved=resolved, frame_count=settings['frame_count'],
@@ -81,26 +82,26 @@ def run_association_clip(settings, output, sequence, *, bidirectional_method=Non
         print(f'{sequence} {name}: {len(selected)} rows, {seconds:.4f}s association', flush=True)
 
 
-def score_association_study(settings, output, methods):
+def score_association_study(settings, output, methods, *, stage='a3'):
     from egocentric_pipeline.evaluation.detection_study import score_runs
     from egocentric_pipeline.evaluation.hand_detection import score_tracks
 
     output = Path(output)
     summaries = []
     for method in methods:
-        records = score_runs(settings, output, 'a3/'+method)
+        records = score_runs(settings, output, stage+'/'+method)
         per_clip = []
         for record in records:
             if record['status'] != 'completed' or record['kind'] != 'output':
                 continue
             sequence = record['sequence_id']
-            with np.load(output/'a3'/method/sequence/'detections.npz') as data, np.load(output/'reference'/sequence/'detection_reference.npz') as reference:
+            with np.load(output/stage/method/sequence/'detections.npz') as data, np.load(output/'reference'/sequence/'detection_reference.npz') as reference:
                 per_clip.append({**record, **score_tracks(data['output'], reference, iou_threshold=settings['match_iou'])})
-        write_json(output/'a3'/method/'tracking_metrics.json', per_clip, overwrite=True)
+        write_json(output/stage/method/'tracking_metrics.json', per_clip, overwrite=True)
         row = dict(method=method, completed_clips=len(per_clip), expected_clips=len(settings['clips']))
         keys = ['side_f1', 'localization_f1', 'localization_recall', 'idf1', 'mota', 'num_switches',
                 'num_fragmentations', 'longest_missed_run_frames', 'association_fps', 'association_s',
-                'inference_fps', 'total_with_extraction_s']
+                'inference_fps', 'inference_s', 'total_with_extraction_s']
         for metric in keys:
             values = [r[metric] for r in per_clip if r[metric] is not None]
             row[metric+'_mean'] = float(np.mean(values)) if values else None
@@ -109,20 +110,20 @@ def score_association_study(settings, output, methods):
     return summaries
 
 
-def choose_association(rows, settings):
+def choose_association(rows, settings, *, baseline_method='native', time_metric='association_s_mean'):
     """Favor identity/side accuracy, then speed within a small declared tolerance."""
-    baseline = next(row for row in rows if row['method'] == 'native')
+    baseline = next(row for row in rows if row['method'] == baseline_method)
     if baseline['completed_clips'] != baseline['expected_clips']:
-        raise ValueError('A3 native reference incomplete; cannot select a tracker')
+        raise ValueError('Reference incomplete; cannot select a configuration')
     eligible = [row for row in rows if row['completed_clips'] == row['expected_clips']
                 and row['side_f1_mean'] >= baseline['side_f1_mean']-settings['maximum_accuracy_drop']
                 and row['localization_recall_mean'] >= baseline['localization_recall_mean']-settings['maximum_accuracy_drop']]
     quality = {row['method']:(row['side_f1_mean']+row['idf1_mean'])/2 for row in eligible}
     best_quality = max(quality.values())
     finalists = [row for row in eligible if quality[row['method']] >= best_quality-settings['quality_tolerance']]
-    selected = min(finalists, key=lambda row:row['association_s_mean'])
-    return dict(method=selected['method'], quality=quality, settings=settings,
-                rule='Require complete support and preserve native macro side F1/localization recall; maximize mean(side F1, IDF1), then choose least association time within quality tolerance.')
+    selected = min(finalists, key=lambda row:row[time_metric])
+    return dict(method=selected['method'], quality=quality, settings=settings, baseline=baseline_method, time_metric=time_metric,
+                rule='Require complete support and preserve baseline macro side F1/localization recall; maximize mean(side F1, IDF1), then minimize the recorded time metric within quality tolerance.')
 
 
 def run_association_study(settings, settings_path, output, project_root):

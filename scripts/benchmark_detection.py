@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT / 'src'))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage', choices=['prepare', 'pixels', 'infer', 'alternative', 'association', 'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3'])
+    parser.add_argument('stage', choices=['prepare', 'pixels', 'infer', 'alternative', 'association', 'identity-reverse',
+                                         'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3', 'a4'])
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
     parser.add_argument('--run-name', default='screen-b8')
@@ -30,7 +31,16 @@ def main():
         settings = {**settings, 'clips':[c for c in settings['clips'] if c['sequence_id'] == args.sequence]}
         if not settings['clips']:
             parser.error('Sequence is not in the configured selection')
-    if args.stage == 'association':
+    if args.stage == 'identity-reverse':
+        from egocentric_pipeline.evaluation.identity_study import run_reverse_identity
+        for clip in settings['clips']:
+            run_reverse_identity(settings, args.output, clip['sequence_id'])
+    elif args.stage == 'a4':
+        if args.sequence:
+            parser.error('A4 requires the complete frozen collection')
+        from egocentric_pipeline.evaluation.identity_study import run_identity_study
+        print(run_identity_study(settings, args.settings, args.output, ROOT))
+    elif args.stage == 'association':
         from egocentric_pipeline.evaluation.association_study import run_association_clip
         for clip in settings['clips']:
             run_association_clip(complete_settings, args.output, clip['sequence_id'], bidirectional_method=args.tracker)

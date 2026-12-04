@@ -160,14 +160,59 @@ and backward on a controlled missing-frame example in the actual HaWoR runtime:
 [runtime check](../../../outputs/detection-study/logs/association-runtime-check.log).
 The twenty-clip A3 comparison remains pending and requires complete A2 evidence.
 
+## Prepared A4 identity contract
+
+Seven variants are defined before evaluation: exact selected A3 output, majority
+voting, confidence-weighted voting, then cumulative conflict resolution, reverse
+identity evidence, unreliable-short-track filtering and EgoHOS validation.
+Votes pool each track's detector classes; WiLoR confidence is a weighting proxy,
+not an independently calibrated side probability. Ties keep the first observed side.
+Conflicts prefer mean confidence weighted by track persistence (saturating at
+30 frames), retaining one observation per side and rejecting opposite-side boxes
+with IoU >0.7. This filter does not invent a replacement side.
+
+Reverse identity evidence uses spatial IoU ≥0.5 matches, requires three matches,
+and blends the forward/reverse track vote fractions equally. Short tracks are
+removed only when both shorter than five frames and mean confidence <0.5.
+Segmentation validation requires ≥16 assigned-side pixels inside the box and
+containment of ≥50% of that side's native EgoHOS mask. This can reject a valid
+hand-only box when the native mask includes substantial arm extent; the measured
+ablation must reveal whether this component helps. All thresholds are configured.
+
+Selection uses the A3 accuracy/identity criterion against the unrefined output,
+with total inference time as the speed tie-break. Cached segmentation is charged
+its measured inference/loading cost; reverse association is also charged, except
+when already part of the selected bidirectional A3 pipeline. Every active component
+of the final choice receives an independent leave-one-out comparison. If removing
+a component changes the winner, ablation continues on that winner; duplicate
+configurations reuse their evidence. A no-refinement winner has no active component
+to remove and must be reported as such.
+
+Four refinement checks plus the three association checks
+[pass](../../../outputs/detection-study/logs/identity-association-tests-final.log),
+including exact unrefined output preservation and charging cached segmentation
+in the actual evaluation entry point. A4 collection results remain pending.
+
 ## Source identification
 
 The user identified [ego2robot_blog](https://github.com/www-Ye/ego2robot_blog) for
-A5; inspected revision `244a4ee02f02b2e93e94a81f27963597e0815ce6`. Its AnyHand
-wrapper overrides side by image-half position; its extended pipeline additionally
-uses SAM3 and reconstructed-keypoint filters. Faithful detection-only scope must
-be documented before executing that adapter; reconstruction changes are excluded.
-Downloaded source excerpts are in local `outputs/detection-study/source-review/`.
+A5; inspected revision `244a4ee02f02b2e93e94a81f27963597e0815ce6`. Its
+[ARX configuration](https://github.com/www-Ye/ego2robot_blog/blob/244a4ee02f02b2e93e94a81f27963597e0815ce6/configs/arx.yaml)
+uses AnyHand/WiLoR, confidence 0.3 and `dynhamr_enabled: false`. The detection-only
+comparison will apply that threshold, image-half bbox-center handedness override,
+and highest-confidence-per-side selection to the selected WiLoR observations.
+HaWoR reconstruction remains common. The optional Dyn-HaMR path's SAM3 validation,
+projected-keypoint edge filters, camera scaling and reconstruction refinement are
+outside this configured detection-only comparison. Source excerpts are saved in
+local `outputs/detection-study/source-review/`.
+
+HuRo source revision `aeaae17f0fd51cc325b030bbef79ceb68a25199e` pins Ultralytics
+**8.4.32**, distinct from the installed HaWoR 8.4.146. Its stage 3 uses custom
+BoT-SORT output, detector-confidence-weighted side probabilities, track-length
+and image-half checks, and simultaneous-side conflict handling; stage 4 consumes
+only refined side confidence ≥0.5. Faithful A5 execution needs this pinned tracker
+path, without changing the live HaWoR runtime. Source excerpts are preserved as
+`source-review/huro-stage3.py` and `huro-stage4.py`; this adapter is still pending.
 
 [EgoHOS](https://github.com/owenzlz/EgoHOS) documents left/right hand and interacting
 object labels, with no independent forearm category. B1 must document the extent

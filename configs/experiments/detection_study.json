@@ -299,5 +299,15 @@
   "association_selection": {
     "maximum_accuracy_drop": 0.002,
     "quality_tolerance": 0.002
+  },
+  "identity": {
+    "reverse_match_iou": 0.5,
+    "reverse_minimum_matches": 3,
+    "conflict_iou": 0.7,
+    "short_track_frames": 5,
+    "short_track_confidence": 0.5,
+    "segmentation_minimum_pixels": 16,
+    "segmentation_containment": 0.5,
+    "conflict_support_frames": 30
   }
 }
