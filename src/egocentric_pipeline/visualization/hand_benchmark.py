@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 
-def reference_overlays(clips, output_root, *, prediction_method=None):
+def reference_overlays(clips, output_root, *, prediction_method=None, require_gravity=True):
     """Project released GT joints into first/middle/last RGB frames of every clip."""
     import cv2
     import matplotlib
@@ -18,9 +18,9 @@ def reference_overlays(clips, output_root, *, prediction_method=None):
     fig, axes = plt.subplots(len(clips), 3, figsize=(16, 3.2 * len(clips)), squeeze=False)
     for row, clip in enumerate(clips):
         seq = clip["clip"]["sequence_id"]
-        data = load_trajectory(output_root / "reference" / seq / "reference.npz")
+        data = load_trajectory(output_root / "reference" / seq / "reference.npz", require_gravity=require_gravity)
         prediction = None if prediction_method is None else load_trajectory(
-            output_root / prediction_method / seq / "prediction.npz")
+            output_root / prediction_method / seq / "prediction.npz", require_gravity=require_gravity)
         capture = cv2.VideoCapture(clip["video"])
         try:
             for column, frame in enumerate((0, len(data["timestamp_s"]) // 2, len(data["timestamp_s"]) - 1)):
@@ -61,12 +61,14 @@ def reference_overlays(clips, output_root, *, prediction_method=None):
     return destination
 
 
-def wrist_trajectories(sequence_id, ground_truth, curves, destination):
+def wrist_trajectories(sequence_id, ground_truth, curves, destination, *, alignment_mode='gravity_yaw'):
     """Plot both wrists on equal metre axes; NaNs preserve missing-frame gaps."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    if alignment_mode not in ('gravity_yaw', 'initial_se3'):
+        raise ValueError(f'Unknown trajectory alignment mode: {alignment_mode}')
     fig = plt.figure(figsize=(14, 6))
     points = [ground_truth.reshape(-1, 3)]
     points.extend(item["predicted_wrist_aligned_m"].reshape(-1, 3) for item in curves.values())
@@ -80,13 +82,16 @@ def wrist_trajectories(sequence_id, ground_truth, curves, destination):
         ax.plot(*ground_truth[:, hand].T, color="black", linewidth=2, label="GT")
         for method, item in curves.items():
             ax.plot(*item["predicted_wrist_aligned_m"][:, hand].T, label=method, linewidth=1.2)
-        ax.set(xlabel="X (m)", ylabel="Y (m)", zlabel="Z / up (m)", title=f"{side} wrist")
+        ax.set(xlabel="X (m)", ylabel="Y (m)",
+               zlabel="Z / up (m)" if alignment_mode == 'gravity_yaw' else "Z (m)", title=f"{side} wrist")
         ax.set_xlim(center[0] - radius, center[0] + radius)
         ax.set_ylim(center[1] - radius, center[1] + radius)
         ax.set_zlim(center[2] - radius, center[2] + radius)
         ax.set_box_aspect((1, 1, 1))
         ax.legend(fontsize=8)
-    fig.suptitle(f"{sequence_id} · gravity + first-second yaw/translation alignment · no scale fit")
+    label = ('gravity + first-second yaw/translation alignment' if alignment_mode == 'gravity_yaw'
+             else 'first-second SE(3) alignment; no gravity')
+    fig.suptitle(f"{sequence_id} · {label} · no scale fit")
     fig.tight_layout()
     destination = Path(destination)
     fig.savefig(destination.with_suffix(".png"), dpi=180)

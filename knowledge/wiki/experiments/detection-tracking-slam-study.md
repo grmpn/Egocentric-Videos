@@ -349,29 +349,37 @@ boundary hands and overly large boxes remain visible. This is a speed selection,
 not a claim that detection failures were fixed.
 
 
-## A2 GPU pilots and collection start
+## A2 completed result
 
-Both 150-frame pilots on clip 002772 exited zero and were visually reviewed.
-100DoH: warm detector 8.17 FPS, localization F1 0.851, side F1 0.816.
-EgoHOS: all three hand/contact/object stages completed; all 450 label images
-passed shape/index/label-range checks. Its native hand/forearm boxes give
-localization F1 0.253 and side F1 0.212 on this pilot. The overlay visibly includes
-forearms, matching released semantics; object segmentation can also cover more
-than the manipulated object. These are pilot observations, not collection results.
+All **80/80** entries completed across twenty clips. The resumed live process
+exited zero; [comparison means/medians](../../../outputs/detection-study/a2/comparison.csv)
+and [queue receipts](../../../outputs/detection-study/a2/queue.json) retain the
+measured evidence. The interrupted partial EgoHOS attempt is preserved separately
+under `a2/interrupted/`; recovery does not rerun completed measurements.
 
-Pilot evidence: `a2-pilot-100doh/clip-002772/review.jpg`,
-`a2-pilot-egohos/clip-002772/segmentation-review.jpg`, and
-`logs/a2-pilot-egohos-validation.log`. EgoHOS pilot total includes the extra
-contact/object cascade; final A2 uses only its hand model.
+| Method | Side F1 mean / median | Localization F1 mean / median | Warm FPS mean / median | Detector pipeline seconds mean / median |
+| --- | --- | --- | --- | --- |
+| WiLoR batch 64 | .890 / .940 | .919 / .963 | 118.89 / 118.96 | 12.61 / 12.56 |
+| WiLoR + HandFlow rejection | .904 / .972 | .924 / .972 | 117.61 / 117.66 | 12.63 / 12.58 |
+| 100DoH | .843 / .861 | .891 / .963 | 8.29 / 8.29 | 30.94 / 30.91 |
+| EgoHOS hand/forearm boxes | .105 / .103 | .122 / .103 | 11.19 / 11.13 | 33.80 / 33.83 |
 
-The fresh twenty-clip A2 queue starts after these checks, using the selected A1
-batch-64 raw detections and measured HandFlow veto, plus sequential fresh 100DoH
-and EgoHOS inference. Follow `logs/a2-queue.log`, `a2/queue.json` and the live
-process handle. The first process stopped without a recoverable exit code or
-traceback after 51 completed entries. Host process/GPU inspection confirmed it
-was no longer alive. Explicit `a2 --resume` preserves completed measurements and
-archives partial output/log/queue evidence under `a2/interrupted/`; follow the
-remaining trials in `logs/a2-resume.log`. No A2 aggregate recommendation yet.
+Detector pipeline time includes loading/extraction; cached WiLoR cost is derived
+from measured A1 stages, excluding association. These are not full reconstruction
+times. HandFlow removes duplicates (mean 5.75 to zero) and improves side F1, but
+localization recall falls from .897 to .883 and mean longest missed run grows
+from 12.7 to 13.75 frames. 100DoH recovers some difficult hands in clip 002881,
+but is slower and worse on collection mean side F1. EgoHOS boxes visibly include
+forearms and poorly match the hand-only GT boxes; this does not establish its
+SLAM-mask quality. A3 continues on selected WiLoR detections as specified.
+
+Review sheets for clips 002881 and 003163 were generated for all four methods;
+representative sheets were inspected. Evidence is under `a2/<method>/<clip>/review.jpg`
+and `logs/a2-visual-review.log`. All 80 receipts/detection arrays and 3,000 hand-mask
+images passed the collection audit (`logs/a2-collection-audit.log`). Both earlier
+GPU pilots completed, including
+EgoHOS's hand/contact/object cascade; its object labels can extend beyond the
+manipulated object (`a2-pilot-egohos/clip-002772/segmentation-review.jpg`).
 
 
 B1 collection orchestration is prepared (not executed). It waits for terminal A5
@@ -397,3 +405,8 @@ pass in `logs/resume-and-timing-tests-final.log`, covering A2 interruption recov
 report timing, mask dependencies and reconstruction boundaries. Detection review
 supports raw, output and track observations on the matched JPEG pixels; track IDs
 are labeled. `a1/memory-b64/clip-003163/review-output.jpg` was visually inspected.
+
+The existing wrist plot supports explicit first-second SE(3) labels without gravity
+or scale fitting; its exact-GT check was rendered and inspected (`logs/se3-plot-check.png`).
+HuRo/ego2robot adapters also accepted two real clip inputs and satisfied the native
+track boundary (`logs/published-refinement-real-input-check.log`); full A5 remains pending.
