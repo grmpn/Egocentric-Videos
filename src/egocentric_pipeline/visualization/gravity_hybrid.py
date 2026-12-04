@@ -100,9 +100,16 @@ def figures(a, b, frames, bins, reliability, summaries, candidates):
         maximum = max(30, np.nanmax([g, e])*1.12)
         ax.scatter(g, e, c="#0072B2", s=35); ax.plot([0, maximum], [0, maximum], "--", color="gray")
         ax.axhline(5, color="#009E73", alpha=.4); ax.axvline(5, color="#009E73", alpha=.4)
-        for row, gx, ey in zip(group, g, e):
-            if max(gx, ey) > 20:
-                ax.annotate(row["clip"].split("-")[-1], (gx, ey), xytext=(3, 3), textcoords="offset points", fontsize=7)
+        for left in (True, False):
+            labels = sorted([(row, gx, ey) for row, gx, ey in zip(group, g, e)
+                             if max(gx, ey) > 20 and (gx < 20) == left], key=lambda item: item[2])
+            previous_y = -10
+            for row, gx, ey in labels:
+                label_y = max(ey, previous_y + 4)
+                ax.annotate(row["clip"].split("-")[-1], (gx, ey),
+                            xytext=(8 if left else maximum - 27, label_y), textcoords="data", fontsize=7,
+                            arrowprops=dict(arrowstyle="-", color="gray", lw=.5))
+                previous_y = label_y
         ax.set(xlim=(-2, maximum), ylim=(-2, maximum), xlabel="GeoCalib angular-MAD error (°)",
                ylabel="EDINA angular-MAD error (°)", title=f"Uniform N={n}")
     fig.suptitle("Experiment 2B · complementary failure modes on twenty development clips")
@@ -111,29 +118,35 @@ def figures(a, b, frames, bins, reliability, summaries, candidates):
     fig, axes = plt.subplots(1, 2, figsize=(14, 6), constrained_layout=True)
     core = [s for s in LABELS if not s.endswith("_gate")]
     colors = plt.get_cmap("tab10")
-    for ax, threshold in zip(axes, (5, 10)):
+    for ax, threshold in [(axes[0], 10)]:
         for i, strategy in enumerate(core):
             group = sorted([r for r in summaries if r["strategy"] == strategy and r["family"] == "uniform"], key=lambda r: r["n"])
             ax.plot([r["projected_s"] for r in group], [100-r[f"over_{threshold}_pct"] for r in group],
                     "o-", color=colors(i), label=LABELS[strategy], markersize=4, alpha=.9)
-            if strategy in ("geocalib_only", "edina_only", "dual_verification"):
+            if strategy in ("geocalib_only", "edina_only", "edina_to_geo"):
                 for row in group:
                     ax.annotate(f"{row['n']:.0f}", (row["projected_s"], 100-row[f"over_{threshold}_pct"]),
                                 xytext=(2, 4), textcoords="offset points", fontsize=7, color=colors(i))
-        for n in (12, 25):
-            sweep = [r for r in candidates if r["strategy"] == "geo_to_edina_agreement" and r["family"] == "uniform"
-                     and r["n"] == n and json.loads(r["parameters"]).get("agreement") == 10]
-            sweep.sort(key=lambda r: json.loads(r["parameters"])["uncertainty"])
-            ax.plot([r["projected_s"] for r in sweep], [100-r[f"over_{threshold}_pct"] for r in sweep], "x:", color="gray", alpha=.5)
-            for row in sweep:
-                ax.annotate(f"u{json.loads(row['parameters'])['uncertainty']} / N{n}",
-                            (row["projected_s"], 100-row[f"over_{threshold}_pct"]), xytext=(2, -9),
-                            textcoords="offset points", fontsize=6, color="gray")
         ax.set(xlabel="Projected warm runtime per 150-frame clip (seconds)", ylabel=f"All estimates within {threshold}° (%)",
-               ylim=(-3, 103), title=f"Success ≤{threshold}°; rejected estimates count as failures")
+               xscale="log", ylim=(20, 90), title=f"Participant-held-out success ≤{threshold}°")
         ax.grid(alpha=.2)
-    axes[0].legend(fontsize=7, loc="lower right", ncol=2)
-    fig.suptitle("Experiment 2B · accuracy versus cost · colored: participant-held-out decisions\nN=6/12/25/50/150; gray: descriptive threshold sweeps, not independent validation")
+    for n, color in ((12, "#0072B2"), (25, "#D55E00")):
+        sweep = [r for r in candidates if r["strategy"] == "geo_to_edina_agreement" and r["family"] == "uniform"
+                 and r["n"] == n and json.loads(r["parameters"]).get("agreement") == 10]
+        sweep.sort(key=lambda r: json.loads(r["parameters"])["uncertainty"])
+        axes[1].plot([r["projected_s"] for r in sweep], [r["over_20_pct"] for r in sweep], "o-", color=color, label=f"N={n}")
+        for row in sweep:
+            threshold = json.loads(row['parameters'])["uncertainty"]
+            axes[1].annotate(f"uncertainty ≤{threshold}°",
+                             (row["projected_s"], row["over_20_pct"]),
+                             xytext=(8 if n == 12 else -8, -18 if threshold == 10 else 10),
+                             ha="left" if n == 12 else "right", textcoords="offset points", fontsize=9,
+                             arrowprops=dict(arrowstyle="-", color=color, lw=.5))
+    axes[1].set(xlabel="Projected warm runtime per clip (seconds)", ylabel=">20° or rejected, all estimates (%)",
+                ylim=(10, 45), title="Descriptive fallback-threshold sweep\nGeo→EDINA + agreement fixed at 10°")
+    axes[1].legend(); axes[1].grid(alpha=.2)
+    axes[0].legend(fontsize=7, loc="lower left", ncol=2)
+    fig.suptitle("Experiment 2B · accuracy versus cost · every rejection counts as failure\nLeft: N=6/12/25/50/150; right: development-only threshold curves, not held-out results")
     save_figure(fig, b / "figures/04-accuracy-cost.png")
 
 
@@ -148,7 +161,8 @@ def oracle_tables(reliability, b):
     for r in reliability:
         g, e = r["error_deg"], r["edina_error_deg"]
         row = {k:r[k] for k in ("clip", "participant", "n", "family", "schedule")}
-        row.update(geocalib_deg=g, edina_deg=e, oracle_deg=min(g, e) if np.isfinite([g, e]).all() else np.nan)
+        available = [x for x in (g, e) if np.isfinite(x)]
+        row.update(geocalib_deg=g, edina_deg=e, oracle_deg=min(available) if available else np.nan)
         for threshold in (5, 10):
             row[f"category_{threshold}"] = "both" if g <= threshold and e <= threshold else "GeoCalib only" if g <= threshold else "EDINA only" if e <= threshold else "neither"
         rows.append(row)
@@ -195,6 +209,94 @@ def render(settings):
     figures(a, b, frames, bins, reliability, summaries, candidates)
     primary = [r for r in summaries if not r["strategy"].endswith("_gate")]
     practical = [r for r in primary if r["n"] in (12, 25) and r["family"] == "uniform"]
+    by_strategy = {(r["strategy"], int(r["n"]), r["family"]):r for r in summaries}
+    g25 = by_strategy["geocalib_only",25,"uniform"]
+    aware25 = by_strategy["geocalib_uncertainty_aware",25,"uniform"]
+    g150 = by_strategy["geocalib_only",150,"uniform"]
+    e150 = by_strategy["edina_only",150,"uniform"]
+    oracle150 = by_strategy["oracle",150,"uniform"]
+    hybrid12 = by_strategy["geo_to_edina_agreement",12,"uniform"]
+    hybrid12s = by_strategy["geo_to_edina_agreement",12,"stratified"]
+    fast25 = by_strategy["edina_to_geo",25,"uniform"]
+    confident_clip = next(r for r in reliability if r["clip"] == "clip-002308" and r["n"] == 25 and r["family"] == "uniform")
+    failure_signal = next(r for r in correlations if r["clip"] == "pooled" and r["indicator"] == "uncertainty_deg" and r["target"] == "geocalib_error" and r["threshold"] == 20)
+    preference_signal = next(r for r in correlations if r["clip"] == "pooled" and r["indicator"] == "uncertainty_deg" and r["target"] == "edina_advantage")
+    low5 = next(r for r in low if r["clip"] == "pooled" and r["indicator"] == "uncertainty_deg" and r["cutoff_deg"] == 5)
+    low_wrong = [r for r in frames if r["uncertainty_deg"] <= 5 and r["geo_error_deg"] > 20]
+    low_counts = Counter(r["clip"] for r in low_wrong)
+    findings_a = f"""**Uncertainty is informative, but insufficient for dependable acceptance or model selection.**
+Native gravity uncertainty has pooled Pearson **{failure_signal['pearson']:.3f}**, Spearman
+**{failure_signal['spearman']:.3f}**, and AUROC **{failure_signal['auroc']:.3f}** for error >20°.
+Predicting that EDINA is better is a different task: AUROC is **{preference_signal['auroc']:.3f}**.
+Among {low5['n']:.0f} frames with native uncertainty ≤5°, **{low5['over_20_pct']:.2f}% still exceed 20°**.
+These {len(low_wrong)} failures occur in {len(low_counts)} clips; low uncertainty is not a calibrated correctness probability.
+
+Clip uncertainty ranks aggregate failures reasonably (N=25 uniform P90 uncertainty AUROC 0.869
+versus 0.738 for dispersion), but additional acceptance value beyond agreement is inconsistent.
+At N=25, the selected combined and directional-only gates have identical uniform acceptance and
+failure rates. At N=12, adding uncertainty reduces accepted catastrophes while reducing coverage;
+the full-denominator failure rate does not improve. No reliability guarantee is established.
+
+Uncertainty-aware aggregation gives a limited development improvement. All nine N=25 training folds
+select filtering at native uncertainty ≤10° followed by angular MAD. Accepted mean error changes
+from **{g25['mean_deg']:.2f}° to {aware25['mean_deg']:.2f}°**, >20°/failure from
+**{g25['over_20_pct']:.0f}% to {aware25['over_20_pct']:.0f}%**, and coverage from
+**{g25['coverage_pct']:.0f}% to {aware25['coverage_pct']:.0f}%**. Worst error remains
+**{aware25['worst_deg']:.2f}°**. Weighted MAD also improves some descriptive means/tails, but neither
+weighting nor filtering resolves the systematic failures. Native inverse-variance weighting is
+therefore not justified as a general replacement for angular MAD.
+
+`clip-002308` is the clearest systematic false-confidence case: every frame has uncertainty ≤5°
+and error >20°. At N=25 its aggregate error is **{confident_clip['error_deg']:.2f}°**, P90 uncertainty
+**{confident_clip['uncertainty_p90_deg']:.2f}°**, dispersion **{confident_clip['dispersion_deg']:.2f}°**,
+resultant length **{confident_clip['resultant_length']:.6f}**, and interleaved disagreement
+**{confident_clip['interleaved_deg']:.3f}°**. EDINA is also inaccurate on this clip.
+The error is systematic over this five-second clip; its visual/model cause remains unverified.
+"""
+    findings_b = f"""**Do not promote a standalone model or a hybrid to production on this evidence.**
+GeoCalib improves many clips and rescues EDINA's three ~80° failures, but its full-budget angular-MAD
+mean/worst is **{g150['mean_deg']:.2f}°/{g150['worst_deg']:.2f}°**, versus EDINA's
+**{e150['mean_deg']:.2f}°/{e150['worst_deg']:.2f}°**. It is a useful first model for a candidate hybrid,
+not a demonstrated reliable primary gravity estimator.
+
+The oracle establishes real but limited complementarity: full-budget mean is
+**{oracle150['mean_deg']:.2f}°** (a **{e150['mean_deg']-oracle150['mean_deg']:.2f}°** improvement over
+EDINA), but worst remains **{oracle150['worst_deg']:.2f}°** and **{oracle150['over_20_pct']:.0f}%**
+still exceed 20°. Two clips (`clip-003275`, `clip-002308`) defeat both models at 20°; four defeat
+both at 10°. Model selection alone cannot meet reliable absolute accuracy on this set.
+
+**Best practical candidate for subsequent independent validation:** 12 uniform frames,
+angular MAD, GeoCalib→EDINA using uncertainty **and** agreement. Every training fold at N=12
+chooses native P90 uncertainty ≤10°, P90 angular residual ≤20°, interleaved disagreement ≤20°,
+at least three inliers and ≥50% support. If GeoCalib fails these gates, run EDINA on the same
+12 frames; accept it only if its directional/support gates pass, otherwise reject.
+These are experimental thresholds, not validated safety/reliability limits.
+
+This candidate has **{hybrid12['coverage_pct']:.0f}% coverage**, accepted mean
+**{hybrid12['mean_deg']:.2f}°**, >20°/rejection **{hybrid12['over_20_pct']:.0f}%**, and projected
+**{hybrid12['projected_s']:.2f} s/clip** ({hybrid12['effective_fps']:.1f} effective FPS).
+It invokes {hybrid12['geocalib_frames']:.1f} GeoCalib and {hybrid12['edina_frames']:.1f} EDINA frames
+on average. Across the 50 stratified schedules, coverage is **{hybrid12s['coverage_pct']:.1f}%**,
+accepted mean **{hybrid12s['mean_deg']:.2f}°**, and >20°/rejection **{hybrid12s['over_20_pct']:.1f}%**.
+Adding frames to 25/50/150 does not consistently improve these outcomes; N=6 is substantially
+less stable under stratified sampling. At a fixed N=25, EDINA→GeoCalib is the cheaper hybrid
+({fast25['projected_s']:.2f} s, {fast25['coverage_pct']:.0f}% coverage,
+{fast25['over_20_pct']:.0f}% >20°/rejection), but is not better than the N=12 candidate across budgets.
+
+Prefer clip switching for further validation. Frame replacement loses coverage and does not beat
+discarding uncertain frames on full-denominator success. Dual verification incurs both-model cost
+without a consistent gain over clip fallback. Uncertainty-only fallback has similar headline
+success, but more accepted catastrophic errors across stratified schedules than adding agreement.
+
+**The remaining risk is material:** the N=12 candidate still accepts an
+**{hybrid12['worst_deg']:.2f}°** error, and **{hybrid12['accepted_over_20_pct']:.2f}% of accepted
+estimates exceed 20°**. Three uniform clips remain unresolved: {hybrid12['clips_with_any_rejection']}.
+It also makes harmful fallbacks ({hybrid12['harmful_fallback_pct']:.0f}% of uniform estimates),
+and misses opportunities ({hybrid12['missed_switch_pct']:.0f}%). Hybrid improvements here are
+preliminary development observations; they do not establish reliable generalization or eliminate
+false confidence. Reserve unseen clips for a subsequent user-authorized independent evaluation.
+Stop here: no production change, adaptive sampling or inference optimization follows.
+"""
     protocol = """All twenty frozen HOT3D clips (3,000 matched frames; nine participants) are **development data**.
 These results are preliminary participant-grouped cross-validation, not independent validation.
 Uniform indices include endpoints; 50 seeded schedules use one frame per balanced temporal bin.
@@ -236,7 +338,7 @@ are joined in `../shared-geocalib/evaluation.npz` without editing historical cac
     detection_columns = [("clip", "Clip"), ("indicator", "Indicator"), ("threshold", "Error threshold°"),
                          ("pearson", "Pearson"), ("spearman", "Spearman"), ("auroc", "AUROC"),
                          ("average_precision", "AP"), ("positives", "Positives"), ("n", "Frames")]
-    text = ["# Experiment 2A — GeoCalib uncertainty calibration", protocol,
+    text = ["# Experiment 2A — GeoCalib uncertainty calibration", "## Findings", findings_a, "## Protocol", protocol,
             "## Uncertainty definitions and aggregation", covariance,
             "## Frame-level accuracy and EDINA preference",
             "Pooled correlations mix within-clip and between-clip effects. Per-clip results below and in the CSV must be considered separately. EDINA advantage means `GeoCalib error − EDINA error`; its positive label directly asks whether EDINA is better, not whether GeoCalib exceeds a failure threshold.",
@@ -252,8 +354,15 @@ are joined in `../shared-geocalib/evaluation.npz` without editing historical cac
             table([r for r in low if r["clip"] == "pooled" and r["indicator"] == "uncertainty_deg"],
                   [("cutoff_deg", "Uncertainty ≤°"), ("n", "Frames"), ("coverage_pct", "Coverage %"), ("over_5_pct", ">5° %"), ("over_10_pct", ">10° %"), ("over_20_pct", ">20° %"), ("edina_better_pct", "EDINA better %")])]
     confident = sorted([r for r in frames if r["geo_error_deg"] > 20 and np.isfinite(r["uncertainty_deg"])], key=lambda r:r["uncertainty_deg"])
+    systematic = []
+    for clip, count in low_counts.items():
+        full = next(r for r in reliability if r["clip"] == clip and r["n"] == 150)
+        systematic.append(dict(clip=clip, frames=count, geo_error_deg=full["error_deg"], edina_error_deg=full["edina_error_deg"],
+                               min_uncertainty_deg=min(r["uncertainty_deg"] for r in low_wrong if r["clip"] == clip)))
     text += ["### Confidently incorrect examples", "Lowest-uncertainty frames with error >20°; repeated frames from one clip are not independent failure types.",
              table(confident[:12], [("clip", "Clip"), ("frame", "Frame"), ("uncertainty_deg", "Native uncertainty°"), ("geo_error_deg", "GeoCalib error°"), ("edina_error_deg", "EDINA error°")]),
+             "Low-uncertainty failures by clip; aggregate columns use all 150 frames and angular MAD.",
+             table(systematic, [("clip", "Clip"), ("frames", "Frames ≤5° uncertainty and >20° error"), ("min_uncertainty_deg", "Minimum uncertainty°"), ("geo_error_deg", "GeoCalib aggregate°"), ("edina_error_deg", "EDINA aggregate°")]),
              "## Clip reliability", "All indicators at all budgets/schedules and their EDINA-preference detection metrics are in [reliability-analysis.csv](logs/reliability-analysis.csv). These descriptive correlations do not use held-out tuning and are not significance tests. Representative N=12/25/150 uniform failure detection:",
              table([r for r in indicators if r["n"] in (12,25,150) and r["family"] == "uniform" and r["target"] == "geocalib_error" and r["threshold"] == 20],
                    [("n", "N"), ("indicator", "Indicator"), ("pearson", "Pearson"), ("spearman", "Spearman"), ("auroc", "AUROC >20°"), ("average_precision", "AP >20°")]),
@@ -268,7 +377,7 @@ are joined in `../shared-geocalib/evaluation.npz` without editing historical cac
         count = Counter(r["selected"] for r in folds if r["strategy"] == "geocalib_uncertainty_aware" and r["n"] == n)
         choices.append(dict(n=n, choices=", ".join(f"{m}: {k}/9 folds" for m,k in count.items())))
     text += ["### Training-selected aggregation choices", table(choices, [("n", "N"), ("choices", "Choices")]),
-             "## Evidence", "[Frame uncertainty figure](figures/01-frame-uncertainty.png) · [Clip reliability figure](figures/02-clip-reliability.png). [Per-subset metrics](metrics.csv), [frame correlations](logs/frame-correlations.csv), [all uncertainty bins](logs/uncertainty-bins.csv), [all low-uncertainty rates](logs/low-uncertainty.csv), and [frozen settings](settings.json). Final findings and limitations are summarized below after independent validation."]
+             "## Evidence", "[Frame uncertainty figure](figures/01-frame-uncertainty.png) · [Clip reliability figure](figures/02-clip-reliability.png). [Per-subset metrics](metrics.csv), [frame correlations](logs/frame-correlations.csv), [all uncertainty bins](logs/uncertainty-bins.csv), [all low-uncertainty rates](logs/low-uncertainty.csv), and [frozen settings](settings.json). [Independent validation](../experiment-2b-hybrid-selection/logs/independent-validation.json) and [visual review](../experiment-2b-hybrid-selection/logs/visual-review.json) cover both experiments."]
     (a / "comparison.md").write_text("\n\n".join(text) + "\n")
 
     selection = """For each held-out participant and frame budget, select only on the other eight participants.
@@ -308,7 +417,7 @@ decode, not an optimized sparse decoder. Raw inference receipts retain diagnosti
 outside synchronized model calls. Analysis overhead is measured offline and is not an optimized
 deployment benchmark. Failed invocations, if present, retain their measured elapsed costs.
 """
-    text = ["# Experiment 2B — hybrid gravity selection", protocol, "## Threshold selection and policy definitions", selection,
+    text = ["# Experiment 2B — hybrid gravity selection", "## Recommendation", findings_b, "## Protocol", protocol, "## Threshold selection and policy definitions", selection,
             "## Complementarity and oracle", "Uniform full-budget errors; the oracle uses GT and is not deployable. All budgets/schedules are retained in [oracle-per-clip.csv](logs/oracle-per-clip.csv).",
             table([r for r in oracle_rows if r["n"] == 150], [("clip", "Clip"), ("participant", "Participant"), ("geocalib_deg", "GeoCalib°"), ("edina_deg", "EDINA°"), ("oracle_deg", "Oracle°"), ("category_5", "Accurate ≤5°"), ("category_10", "Accurate ≤10°")]),
             table(categories, [("n", "N"), ("threshold_deg", "Threshold°"), ("both", "Both"), ("geocalib_only", "GeoCalib only"), ("edina_only", "EDINA only"), ("neither", "Neither"), ("oracle_mean_deg", "Oracle mean°"), ("oracle_worst_deg", "Oracle worst°")]),
@@ -326,7 +435,7 @@ deployment benchmark. Failed invocations, if present, retain their measured elap
         text += [f"### {family.capitalize()} switching and cost", table([r for r in primary if r["family"] == family], efficiency)]
     text += ["### Loading and cold calls", table(loading, [("model", "Model"), ("loading_s", "Loading s"), ("cold_call_s", "Initial cold-call s"), ("receipt", "Receipt")]),
              "### Unresolved clips", table([r for r in practical if r["rejected"] > 0], [("strategy", "Strategy"), ("n", "N"), ("rejected", "Rejected estimates"), ("clips_with_any_rejection", "Clips")]),
-             "## Evidence", "[Model complementarity](figures/03-model-complementarity.png) · [Accuracy versus cost](figures/04-accuracy-cost.png). [Per-estimate metrics](metrics.csv), [full summary](logs/strategy-summary.csv), [threshold sweep summary](logs/candidate-summary.csv), [fold choices](logs/fold-decisions.json), and [frozen settings](settings.json). Final recommendation follows independent validation below."]
+             "## Evidence", "[Model complementarity](figures/03-model-complementarity.png) · [Accuracy versus cost](figures/04-accuracy-cost.png). [Per-estimate metrics](metrics.csv), [full summary](logs/strategy-summary.csv), [threshold sweep summary](logs/candidate-summary.csv), [fold choices](logs/fold-decisions.json), and [frozen settings](settings.json). [Independent validation](logs/independent-validation.json) and [visual review](logs/visual-review.json). The initial audit's camera/world comparison differed by 3.80e-6 degrees because stored GT rotations have finite precision; comparing the declared camera-space frame error directly passed without changing experiment results. The initial failure log is preserved."]
     (b / "comparison.md").write_text("\n\n".join(text) + "\n")
     write_json(b / "logs/render-summary.json", dict(figures=4, reports=[str(a/"comparison.md"),str(b/"comparison.md")],
                                                    core_strategies=len({r["strategy"] for r in primary}),

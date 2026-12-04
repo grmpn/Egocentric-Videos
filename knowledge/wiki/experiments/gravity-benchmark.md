@@ -5,14 +5,102 @@ HaWoR remains the hand reconstruction model. Production gravity alignment is
 unchanged. The five public HOT3D clips are preliminary engineering evidence,
 not a generalization test.
 
-## Experiments 2A/2B planning — 2026-12-04
+## Experiments 2A/2B outcome — 2026-12-04
+
+The [approved revision 1](../plans/gravity-benchmark-experiments-2a-2b.md) is
+fulfilled. Completed **3,000 matched predictions per model**, reusing 1,200
+GeoCalib predictions and inferring the remaining 1,800 without sharpness. All
+native predictions and uncertainty records are valid. Production is unchanged.
+
+Local, ignored reports contain all five budgets, deterministic uniform and fifty
+stratified schedules, nine participant-held-out folds, cost/coverage tables and
+exactly four inspected primary figures:
+
+- [Experiment 2A: uncertainty calibration](../../../outputs/gravity-benchmark/experiment-2a-uncertainty-calibration/comparison.md).
+- [Experiment 2B: hybrid selection](../../../outputs/gravity-benchmark/experiment-2b-hybrid-selection/comparison.md).
+- [Shared GeoCalib cache](../../../outputs/gravity-benchmark/shared-geocalib/) references
+  the eight historical clips without duplication; `evaluation.npz` joins GT UP
+  and scored errors without modifying historical predictions. These artifacts
+  and source/model assets are local-only and unavailable in a fresh clone.
+
+### Findings and recommendation
+
+**No reliable production model or hybrid is established.** Native uncertainty is
+informative (pooled Pearson/Spearman 0.480/0.571; AUROC >20° 0.787), but **265 of
+1,962 frames with uncertainty ≤5° still exceed 20°**, across five clips. Predicting
+EDINA preference is a different target (AUROC 0.761). N=25 clip P90 uncertainty
+ranks failures better than dispersion (AUROC 0.869 versus 0.738), but adds limited,
+inconsistent acceptance value beyond agreement. Both can be confidently wrong.
+
+At N=25, all nine training folds select uncertainty ≤10° followed by angular MAD
+for the GeoCalib aggregation comparison. Accepted mean improves **27.47°→19.94°**,
+with >20°/failure **30%→25%**, but coverage falls **100%→95%** and worst error stays
+90.14°. Weighting/filtering helps some comparisons without curing systematic bias.
+
+Full-budget angular-MAD mean/worst is **27.63°/90.22° GeoCalib**, **22.16°/79.96°
+EDINA**, and **8.36°/59.09° oracle**. At 5°: both/GeoCalib-only/EDINA-only/neither
+counts are **7/6/1/6**; at 10° they are **10/4/2/4**. Oracle selection is a GT-only
+diagnostic, with two clips still above 20°; switching cannot solve those cases.
+
+The best practical **candidate for subsequent independent validation** is
+**12 uniform frames, angular MAD, GeoCalib→EDINA with uncertainty and agreement**.
+All nine folds choose GeoCalib native P90 uncertainty ≤10°, P90 residual and
+interleaved disagreement ≤20°, at least three inliers and ≥50% support. If it
+fails, run EDINA on the same frames and require its directional/support gates;
+otherwise reject. These thresholds are experimental, not a reliability guarantee.
+
+| N=12 candidate | Uniform | Fifty stratified schedules |
+| --- | ---: | ---: |
+| Accepted mean | 8.10° | 8.11° |
+| Coverage | 85.0% | 86.5% |
+| >20° or rejected, all estimates | 20.0% | 18.5% |
+| >20° among accepted | 5.88% | 5.78% |
+| Projected warm seconds/clip | 4.35 | 4.36 |
+
+N=25 EDINA→GeoCalib is cheaper than other hybrids **at that budget** (5.88 s,
+85% coverage, 20% >20°/rejection), but does not improve the overall trade-off over
+the N=12 candidate. Frame switching underperforms discarding on full-denominator
+success; dual verification adds cost without consistent benefit. N=6 is unstable
+under stratified schedules; more frames do not consistently help.
+
+`clip-002308` remains accepted at **89.43°** with the N=12 candidate. At N=25 it has
+89.52° error despite 3.88° P90 uncertainty, 0.44° dispersion, 0.999971 resultant
+length and 0.096° interleaved disagreement. EDINA is also inaccurate. The uniform
+candidate rejects `clip-002881`, `clip-003271` and `clip-003275`; harmful fallbacks
+and missed switches remain explicit. Root causes are unverified. Do not promote
+GeoCalib alone or deploy this hybrid on these development findings.
+
+### Verification and limits
+
+[Thirty-one focused tests](../../../outputs/gravity-benchmark/experiment-2a-uncertainty-calibration/logs/contract-tests-export.log)
+pass. The [independent audit](../../../outputs/gravity-benchmark/experiment-2b-hybrid-selection/logs/independent-validation.json)
+checks 3,000 frame scores, 32,800 aggregation rows, 53,300 held-out strategy rows,
+12,300 independently recomputed angular-MAD aggregates, 585 fold decisions,
+matched schedules, invocation costs and coverage/failure denominators. Maximum
+frame/aggregate angle discrepancies are 6.48e-12/2.84e-12 degrees; invocation cost
+difference is zero. All forty raw prediction files and frozen settings are
+unchanged. The initial audit compared camera/world angles too strictly despite
+finite-precision rotations; matching the declared camera-space metric resolved
+its 3.80e-6° discrepancy without changing results. Its failure log is preserved.
+[Visual review](../../../outputs/gravity-benchmark/experiment-2b-hybrid-selection/logs/visual-review.json)
+records all four figures and label/layout refinements.
+
+All twenty clips influenced prior model choice and are development data. Grouped
+CV prevents participant leakage in threshold/method selection; it does not remove
+that selection history. Repeated schedules are dependent. Timings project cached
+calls on a shared GPU, with loading/cold calls separate and no measured hybrid
+end-to-end runtime. Known focal and perfect HOT3D camera rotations are favorable
+assumptions. Unseen-clip validation remains future work requiring authorization;
+no new clips, adaptive sampling, batching or mixed precision were started.
+
+### Planning and cache preflight
 
 The user requested uncertainty calibration and hybrid model selection after the
 Experiments 3/4 failures and targeted GeoCalib follow-up. [Revision 1](../plans/gravity-benchmark-experiments-2a-2b.md)
-was explicitly approved on 2026-12-04; implementation is in progress.
+was explicitly approved on 2026-12-04 and is complete as summarized above.
 For this study, **all twenty previously inspected clips are development data**.
 Their historical five/fifteen split remains part of Experiments 3/4 evidence only.
-The proposed evaluation holds out each of nine participants, including all their
+The evaluation holds out each of nine participants, including all their
 clips and sampling schedules, with method/threshold selection confined to training.
 
 The [read-only planning audit](../../../outputs/gravity-benchmark/experiment-2a-uncertainty-calibration/logs/planning-preflight.json)
@@ -36,8 +124,8 @@ Integration details established by inspection:
   `source_mapping.npz` for every clip and cross-checks reference timestamps where
   present. The failure and correction are recorded in the audit.
 - The three follow-up GeoCalib caches lack embedded GT fields; evaluation can join
-  existing references without mutating historical caches. The current benchmark
-  runner always computes sharpness, requiring an opt-out before new inference.
+  existing references without mutating historical caches. At preflight the benchmark
+  runner always computed sharpness; the implemented opt-out disables it for new inference.
 
 ### Implemented experiment workflow
 
@@ -58,11 +146,13 @@ for each budget. The objective counts rejects as failures and prioritizes >20°,
 Uniform and stratified families have equal within-clip training weight; held-out
 results are reported separately. Full-budget repeats are collapsed.
 
-Thirty focused checks passed, including finite-difference covariance propagation,
+Thirty-one focused checks passed, including finite-difference covariance propagation,
 directed aggregation, confidence floors/caps, insufficient support, vetted
 fallback, dual disagreement, frame-call costs, rejection/coverage and held-out-label
-perturbation. [Test log](../../../outputs/gravity-benchmark/experiment-2a-uncertainty-calibration/logs/contract-tests-final.log).
-Full-cache evaluation and report acceptance remain in progress.
+perturbation and reliability export. [Test log](../../../outputs/gravity-benchmark/experiment-2a-uncertainty-calibration/logs/contract-tests-export.log).
+Full-cache acceptance is recorded above. Run the commands with `PYTHONPATH=src`
+and `.venv-pipeline/bin/python`; `infer` requires GPU access, while `evaluate` and
+`render` are offline. Existing completed metrics are protected from replacement.
 
 ## Experiments 3/4 outcome — 2026-12-03
 

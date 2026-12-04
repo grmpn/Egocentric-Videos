@@ -13,7 +13,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Plans
 
-- [Gravity benchmark Experiments 2A and 2B](plans/gravity-benchmark-experiments-2a-2b.md) — approved revision 1: focal-prior GeoCalib uncertainty calibration and hybrid selection on twenty development clips, with participant-grouped evaluation.
+- [Gravity benchmark Experiments 2A and 2B](plans/gravity-benchmark-experiments-2a-2b.md) — fulfilled: matched 3,000-frame uncertainty/hybrid evaluation; twelve-frame clip fallback is a validation candidate, with unresolved false confidence.
 
 - [Gravity benchmark Experiments 3 and 4](plans/gravity-benchmark-experiments-3-4.md) — fulfilled: twenty-clip EDINA sampling/aggregation study; relative 100-frame equivalence, substantial validation failures and adaptive stopping rejected.
 
@@ -45,7 +45,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Topics and evidence
 
-- [Gravity benchmark](experiments/gravity-benchmark.md) — Experiments 1/3/4 complete; expanded EDINA validation exposes large errors and false confidence. A requested GeoCalib check resolves three selected failures. Reports, corrected sampling protocol, five figures and verification evidence.
+- [Gravity benchmark](experiments/gravity-benchmark.md) — Experiments 1/2A/2B/3/4 complete; uncertainty helps ranking but misses systematic failures. Participant-grouped hybrid results, four new primary figures, oracle limits and validation evidence.
 
 - [Hand-trajectory benchmark](topics/hand-trajectory-benchmark.md) — active HOT3D preparation, method adapters and scoring/report contracts; historical TACO workflow preserved.
 - [HOT3D benchmark preflight](experiments/hot3d-benchmark-preflight.md) — public split decision, rectification needs, released new-method paths and camera-error interpretation; static review, no HOT3D runs yet.
