@@ -1,6 +1,7 @@
 """Fresh DROID/Metric3D trials with fixed RGB, calibration and explicit masks."""
 
 import gc
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -10,6 +11,85 @@ import time
 import numpy as np
 
 from egocentric_pipeline.run_metadata import ResourceMonitor, utc_now, write_json
+
+
+def prepare_native_masks(settings, sequence, study, destination, root):
+    """Reuse completed A5 native masks, or run only the unchanged hand estimator.
+
+    A1 native detections/JPEGs are reused for the remaining clips. Their measured
+    detector cost is charged alongside the new hand estimator, never treated free.
+    """
+    root, study, destination = map(lambda p:Path(p).resolve(), (root, study, destination))
+    destination.mkdir(parents=True, exist_ok=False)
+    count = settings['frame_count']
+    a5 = study/'a5/native'/sequence
+    if (a5/'run.json').exists():
+        report = json.loads((a5/'run.json').read_text())
+        needed = ['reconstruction_imports', 'hand_estimation']
+        stages = {row['name']:row for row in report['components']}
+        mask = a5/'native/rgb'/f'tracks_0_{count}/model_masks.npy'
+        if mask.exists() and all(stages.get(key, {}).get('status') == 'completed' for key in needed):
+            (destination/'mask.npy').symlink_to(mask)
+            write_json(destination/'run.json', dict(status='completed', source=str(a5),
+                preparation_wall_s=report['detector']['total_wall_s']+sum(stages[key]['wall_time_s'] for key in needed),
+                timing_note='Reuse completed A5 native hand masks; charge measured detector and hand-estimation/import cost, excluding shared extraction.'))
+            return
+    import cv2
+    import torch
+    from types import SimpleNamespace
+    from egocentric_pipeline.tracking.detection_reconstruction import native_tracks
+
+    previous_cwd = Path.cwd()
+    started = time.perf_counter()
+    report = dict(status='running', sequence_id=sequence, started_at=utc_now(), source=str(study/'a1/native-b1'/sequence))
+    write_json(destination/'run.json', report)
+    monitor = ResourceMonitor(.5)
+    monitor.start()
+    try:
+        torch.set_num_threads(4)
+        cv2.setNumThreads(4)
+        if not torch.cuda.is_available():
+            raise RuntimeError('Native hand-mask preparation requires host GPU access')
+        source = study/'a1/native-b1'/sequence
+        detector = json.loads((source/'run.json').read_text())
+        if detector['status'] != 'completed':
+            raise ValueError('Native mask preparation needs completed A1 native detections')
+        with np.load(source/'detections.npz') as data:
+            tracks = native_tracks(data['output'], count)
+        clip = next(c for c in settings['clips'] if c['sequence_id'] == sequence)
+        metadata = json.loads((root/clip['prepared_metadata']).read_text())
+        native = destination/'rgb'
+        native.mkdir()
+        (native/'extracted_images').symlink_to(study/'inputs'/sequence/'images', target_is_directory=True)
+        video = destination/'rgb.mp4'
+        video.symlink_to((root/clip['prepared_metadata']).parent/'rgb.mp4')
+        track_path = native/f'tracks_0_{count}'
+        track_path.mkdir()
+        np.save(track_path/'model_tracks.npy', tracks)
+        np.save(track_path/'model_boxes.npy', np.array([], dtype=object))
+        hawor = root/'external/HaWoR'
+        sys.path.insert(0, str(hawor))
+        os.chdir(hawor)
+        tick = time.perf_counter()
+        from scripts.scripts_test_video.hawor_video import hawor_motion_estimation
+        report['imports_s'] = time.perf_counter()-tick
+        args = SimpleNamespace(video_path=str(video), img_focal=metadata['hawor_camera']['focal_length_px'],
+                               checkpoint=str(hawor/'weights/hawor/checkpoints/hawor.ckpt'))
+        tick = time.perf_counter()
+        hawor_motion_estimation(args, 0, count, str(native))
+        torch.cuda.synchronize()
+        report['hand_estimation_s'] = time.perf_counter()-tick
+        (destination/'mask.npy').symlink_to(track_path/'model_masks.npy')
+        report.update(status='completed', detector_total_s=detector['total_wall_s'],
+            preparation_wall_s=detector['total_wall_s']+report['imports_s']+report['hand_estimation_s'],
+            timing_note='Native A1 detection cost plus fresh unchanged HaWoR hand estimation/imports; shared JPEG extraction excluded.')
+    except BaseException as error:
+        report.update(status='failed', failure=f'{type(error).__name__}: {error}')
+        raise
+    finally:
+        os.chdir(previous_cwd)
+        report.update(total_wall_s=time.perf_counter()-started, ended_at=utc_now(), resources=monitor.stop())
+        write_json(destination/'run.json', report, overwrite=True)
 
 
 def run_masked_slam(settings, sequence, study, destination, root, method, mask_file=None):
@@ -50,7 +130,11 @@ def run_masked_slam(settings, sequence, study, destination, root, method, mask_f
             raise ValueError('SLAM needs the complete frozen JPEG sequence')
         tick = time.perf_counter()
         if mask_file:
-            masks = np.load(mask_file, allow_pickle=False)
+            if Path(mask_file).suffix == '.npz':
+                with np.load(mask_file, allow_pickle=False) as archive:
+                    masks = archive['mask']
+            else:
+                masks = np.load(mask_file, allow_pickle=False)
             expected = (count, *settings['rectification']['size_wh'][::-1])
             if masks.shape != expected or masks.dtype != bool:
                 raise ValueError('SLAM masks must be dense aligned boolean [frame,height,width] arrays')
@@ -67,7 +151,6 @@ def run_masked_slam(settings, sequence, study, destination, root, method, mask_f
         from metric import Metric3D
         report['imports_s'] = time.perf_counter()-tick
         clip = next(c for c in settings['clips'] if c['sequence_id'] == sequence)
-        import json
         metadata = json.loads((root/clip['prepared_metadata']).read_text())
         focal = metadata['hawor_camera']['focal_length_px']
         width, height = settings['rectification']['size_wh']

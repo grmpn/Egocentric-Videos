@@ -368,3 +368,20 @@ The fresh twenty-clip A2 queue starts after these checks, using the selected A1
 batch-64 raw detections and measured HandFlow veto, plus sequential fresh 100DoH
 and EgoHOS inference. Follow `logs/a2-queue.log`, `a2/queue.json` and the live
 process handle. No A2 aggregate recommendation has been made.
+
+
+B1 collection orchestration is prepared (not executed). It waits for terminal A5
+and a reviewed practical selection in `a5/best_reconstruction.json`; GT cannot
+become the predicted-box source. It reuses A2 hand masks for fresh EgoHOS contact/
+object inference, and completed A5 native masks where available. Remaining native
+masks use A1 native detections and the unchanged HaWoR hand estimator. Required
+model costs remain charged, including dependencies used through cached outputs;
+EgoHOS hands already required by identity refinement are not charged twice.
+
+Each clip gets all ten compact boolean NPZ masks, cost/area records and a labeled
+review sheet. The 200 fresh SLAM trials rotate method order by clip. Tables retain
+failures, whole-collection means/medians and independent median splits for GT
+camera translation and rotation, plus paired ATE differences from native masks.
+Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
+including cost deduplication, exact mask support and failed-run denominators.
+The new cached-hand object cascade and full B1 GPU queue still need execution.

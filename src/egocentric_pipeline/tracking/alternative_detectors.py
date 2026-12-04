@@ -164,7 +164,7 @@ def run_100doh(video, images, destination, settings, frame_count):
     return report
 
 
-def run_egohos(video, images, destination, settings, frame_count, *, objects=False):
+def run_egohos(video, images, destination, settings, frame_count, *, objects=False, hand_source=None):
     """Run released full-precision hand model; optional contact/object cascade.
 
     Upstream reads auxiliary masks from directories next to the image directory.
@@ -193,6 +193,25 @@ def run_egohos(video, images, destination, settings, frame_count, *, objects=Fal
             raise ValueError('EgoHOS requires the complete matched JPEG sequence')
         stages = ['hands', 'contact', 'objects'] if objects else ['hands']
         rows = []
+        if hand_source is not None:
+            if not objects:
+                raise ValueError('Reusing hand masks is only supported for the contact/object cascade')
+            source = Path(hand_source).resolve()
+            previous = json.loads((source/'run.json').read_text())
+            if (previous['status'] != 'completed' or previous['frame_count'] != frame_count
+                    or previous['settings']['models']['hands'] != settings['models']['hands']
+                    or Path(previous['video']).resolve() != Path(video).resolve()):
+                raise ValueError('Cached EgoHOS hand masks differ in source, checkpoint or frame count')
+            names = [p.name for p in sorted((source/'pred_twohands').glob('*.png'))]
+            if names != [p.stem+'.png' for p in files]:
+                raise ValueError('Cached EgoHOS hands do not match the current image indices')
+            (destination/'pred_twohands').symlink_to(source/'pred_twohands', target_is_directory=True)
+            with np.load(source/'detections.npz') as data:
+                rows.append(data['raw'])
+            stages = ['contact', 'objects']
+            report['reused_hand_source'] = str(source)
+            report['reused_hand_inference_s'] = previous['inference_s']
+            report['reused_hand_total_wall_s'] = previous['total_wall_s']
         for stage in stages:
             spec = settings['models'][stage]
             target = destination/spec['output_directory']

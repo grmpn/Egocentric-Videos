@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=['prepare', 'pixels', 'oracle-masks', 'infer', 'alternative', 'association', 'identity-reverse',
-                                         'reconstruct', 'a5', 'a5-report', 'slam',
+                                         'reconstruct', 'a5', 'a5-report', 'slam', 'native-masks', 'mask-inputs', 'b1', 'b1-report',
                                          'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3', 'a4'])
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
@@ -25,8 +25,10 @@ def main():
     parser.add_argument('--method', choices=['100doh', 'egohos', 'native', 'optimized', 'refined', 'huro', 'ego2robot', 'gt'])
     parser.add_argument('--trial-output', type=Path, help='Unique fresh reconstruction destination')
     parser.add_argument('--mask', help='B1 mask method')
-    parser.add_argument('--mask-file', type=Path, help='Aligned boolean NPY mask array')
+    parser.add_argument('--mask-file', type=Path, help='Aligned boolean NPY array or NPZ with mask field')
+    parser.add_argument('--mask-detector', choices=['native', 'optimized', 'refined', 'huro', 'ego2robot'])
     parser.add_argument('--objects', action='store_true', help='Also run the EgoHOS contact/object cascade')
+    parser.add_argument('--hand-source', type=Path, help='Reuse completed EgoHOS hand masks for the object cascade')
     parser.add_argument('--tracker', choices=['native', 'highest', 'iou', 'bytetrack', 'botsort', 'tracktrack'],
                         help='Run this selected tracker bidirectionally; omit for the six forward comparisons')
     args = parser.parse_args()
@@ -35,7 +37,26 @@ def main():
         settings = {**settings, 'clips':[c for c in settings['clips'] if c['sequence_id'] == args.sequence]}
         if not settings['clips']:
             parser.error('Sequence is not in the configured selection')
-    if args.stage == 'slam':
+    if args.stage in ('b1', 'b1-report'):
+        if args.sequence:
+            parser.error('B1 requires the complete frozen collection')
+        from egocentric_pipeline.evaluation.slam_masking_study import run_masking_study, score_masking_study
+        if args.stage == 'b1':
+            run_masking_study(settings, args.settings, args.output, ROOT)
+        else:
+            score_masking_study(settings, args.output)
+    elif args.stage in ('native-masks', 'mask-inputs'):
+        if not args.sequence:
+            parser.error('Mask preparation requires one sequence per fresh process')
+        if args.stage == 'native-masks':
+            from egocentric_pipeline.tracking.slam_masking import prepare_native_masks
+            prepare_native_masks(settings, args.sequence, args.output, args.output/'b1/native-masks'/args.sequence, ROOT)
+        else:
+            if args.mask_detector is None:
+                parser.error('Mask input preparation requires --mask-detector')
+            from egocentric_pipeline.evaluation.slam_masking_study import prepare_mask_inputs
+            prepare_mask_inputs(settings, args.output, args.sequence, args.mask_detector)
+    elif args.stage == 'slam':
         from egocentric_pipeline.tracking.slam_masking import run_masked_slam
         if not args.sequence or args.trial_output is None or args.mask is None:
             parser.error('SLAM requires a sequence, mask method and unique --trial-output')
@@ -110,7 +131,7 @@ def main():
                               args.output/'inputs'/clip['sequence_id']/'images',
                               args.output/args.run_name/clip['sequence_id'],
                               settings['alternative_detectors'][args.method], settings['frame_count'],
-                              **({'objects': args.objects} if args.method == 'egohos' else {}))
+                              **({'objects': args.objects, 'hand_source':args.hand_source} if args.method == 'egohos' else {}))
             print(clip['sequence_id'], report['status'], report['inference_fps'], flush=True)
     elif args.stage == 'infer':
         from egocentric_pipeline.tracking.detection_experiment import run_wilor
