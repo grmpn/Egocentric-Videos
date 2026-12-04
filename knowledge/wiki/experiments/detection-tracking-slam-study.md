@@ -323,3 +323,27 @@ All twenty real source timestamp mappings also passed exact-GT scoring
 2.1 ms sensor jitter; nominal 15/30-frame RPE now reports actual interval ranges
 and permits quarter-frame jitter while rejecting missing/duplicate-frame gaps.
 No B1 SLAM result or mask recommendation is available yet.
+
+
+## A1 completed result
+
+All **140/140** sequential trials completed successfully; the live queue exited
+zero at 2026-12-04T20:59:04Z. The selected configuration is **in-memory batch 64**.
+Native versus selected aggregate warm detection throughput is **4.554 vs 118.854
+FPS**. Mean loading/extraction/detection/tracking time is **45.381 vs 15.246 s**
+per clip (medians 45.208 vs 15.207 s). These are detector-pipeline measurements,
+not full reconstruction throughput. Other applications shared the GPU.
+
+Selected raw localization/side F1 and recall match native on every clip. Native
+association output has a macro F1 change of −0.000504 and recall −0.000687, inside
+the frozen accuracy gate; worst per-clip F1 change is −0.007640 on clip 003163.
+Batches 8 and 16 fail the tracking accuracy gate despite similar raw aggregate
+accuracy. Batches 32 and 64 pass. The installed native tracker is TrackTrack.
+Use batch 64 for subsequent WiLoR comparisons.
+
+See [full means/medians](../../../outputs/detection-study/a1/comparison.md),
+[accuracy deltas and throughput](../../../outputs/detection-study/a1/comparison.json)
+and [selected settings](../../../outputs/detection-study/a1/best_wilor.json).
+Selected-detector review sheets for clips 003163 and 002881 were inspected; missed
+boundary hands and overly large boxes remain visible. This is a speed selection,
+not a claim that detection failures were fixed.

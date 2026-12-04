@@ -13,7 +13,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Plans
 
-- [Detection, tracking and SLAM masking study](plans/detection-tracking-slam-study.md) — approved A1–A5 and B1 progression on HOT3D; clip screening and A1 underway.
+- [Detection, tracking and SLAM masking study](plans/detection-tracking-slam-study.md) — approved A1–A5 and B1 progression on HOT3D; A1 selects batch 64, A2 underway.
 
 - [Gravity benchmark Experiments 2A and 2B](plans/gravity-benchmark-experiments-2a-2b.md) — fulfilled: matched 3,000-frame uncertainty/hybrid evaluation; twelve-frame clip fallback is a validation candidate, with unresolved false confidence.
 
@@ -47,7 +47,7 @@ The [roadmap](../raw/Project-Milestones-and-Timeline.md) defines long-term scope
 
 ## Topics and evidence
 
-- [Detection/tracking/SLAM study](experiments/detection-tracking-slam-study.md) — twenty-clip screening, projected GT boxes, baseline failures and A1 measurement contract; remaining comparisons pending.
+- [Detection/tracking/SLAM study](experiments/detection-tracking-slam-study.md) — completed twenty-clip A1 selects batch 64; A2 pilots and prepared reconstruction/SLAM contracts, with remaining comparisons pending.
 
 - [Gravity benchmark](experiments/gravity-benchmark.md) — Experiments 1/2A/2B/3/4 complete; uncertainty helps ranking but misses systematic failures. Participant-grouped hybrid results, four new primary figures, oracle limits and validation evidence.
 
