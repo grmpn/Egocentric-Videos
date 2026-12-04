@@ -93,6 +93,26 @@ end-to-end runtime. Known focal and perfect HOT3D camera rotations are favorable
 assumptions. Unseen-clip validation remains future work requiring authorization;
 no new clips, adaptive sampling, batching or mixed precision were started.
 
+### Requested GeoCalib failure overlays — 2026-12-04
+
+[Six overlay videos and first/middle/last previews](../../../outputs/gravity-benchmark/experiment-2b-hybrid-selection/logs/geocalib-failure-overlays/comparison.md)
+cover every clip with full-budget angular-MAD GeoCalib error in [80°, 100°]
+(observed 86.79°–90.22°). These user-requested, post-hoc diagnostics supplement the
+four primary figures. Each five-second, 30 fps video shows cached EDINA and
+GeoCalib beside HOT3D rotation GT, with per-frame error, optical-axis elevation
+and native GeoCalib uncertainty. White arrows are GT; orange/blue are EDINA/GeoCalib;
+all arrows point UP, opposite gravity. No inference or production changes.
+
+All 900 video frames decode; all eighteen preview frames were inspected.
+[Independent checks](../../../outputs/gravity-benchmark/experiment-2b-hybrid-selection/logs/geocalib-failure-overlays/independent-values-check.json)
+match 1,800 frame scores and twelve aggregate scores within 1.1e-12° and 5.7e-14°;
+input caches are unchanged. An initial pitch check assumed native angles within
+±90°, but seventeen EDINA angles in `clip-002881` use an extended representation.
+Comparing their equivalent optical-axis elevations resolves the check; the
+vector-derived overlays were already correct. The failed check is retained.
+The visuals illustrate overconfidence, especially `clip-002308`, without
+establishing the model-internal cause or changing the experiment conclusions.
+
 ### Planning and cache preflight
 
 The user requested uncertainty calibration and hybrid model selection after the
