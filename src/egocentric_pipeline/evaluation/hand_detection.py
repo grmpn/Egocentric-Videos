@@ -116,3 +116,37 @@ def score_detections(rows, reference, *, iou_threshold=.5):
         mean_matched_iou=float(np.mean(all_ious)) if all_ious else None,
         ignored_detections=ignored_count, duplicate_detections=duplicates,
         longest_missed_run_frames=longest_gap)
+
+
+def score_tracks(rows, reference, *, iou_threshold=.5):
+    """Standard CLEAR MOT and global IDF1, using anatomical GT identity.
+
+    Matching is spatial and class-agnostic; side accuracy is scored separately.
+    Excluded GT handling matches detection scoring. IDs must be nonnegative and
+    unique per frame. No gap interpolation or GT-dependent reassignment occurs.
+    """
+    import motmetrics as mm
+
+    rows = np.asarray(rows, dtype=float).reshape(-1, 8)
+    score_detections(rows, reference, iou_threshold=iou_threshold)  # Validate the shared row contract.
+    if len(rows) and (np.any(rows[:, 7] < 0) or np.any(rows[:, 7] != rows[:, 7].astype(int))):
+        raise ValueError('MOT scoring requires nonnegative integer track IDs')
+    accumulator = mm.MOTAccumulator(auto_id=False)
+    for frame in range(len(reference['valid'])):
+        current = rows[rows[:, 0] == frame]
+        ids = current[:, 7].astype(int)
+        if len(set(ids)) != len(ids):
+            raise ValueError('A track ID occurs more than once in a frame')
+        sides = np.flatnonzero(reference['valid'][frame])
+        boxes = reference['boxes_xyxy'][frame]
+        matched, _, _ = match_boxes(current[:, 1:5], boxes[sides], iou_threshold)
+        ignored = (box_iou(current[:, 1:5], boxes[reference['geometric_valid'][frame] & ~reference['valid'][frame]]) >= iou_threshold).any(1)
+        ignored[matched] = False
+        current, ids = current[~ignored], ids[~ignored]
+        overlap = box_iou(boxes[sides], current[:, 1:5])
+        distances = np.where(overlap >= iou_threshold, 1-overlap, np.nan)
+        accumulator.update(sides.tolist(), ids.tolist(), distances, frameid=frame)
+    names = ['idf1', 'mota', 'num_switches', 'num_fragmentations', 'num_misses',
+             'num_false_positives', 'mostly_tracked', 'mostly_lost']
+    summary = mm.metrics.create().compute(accumulator, metrics=names, name='clip').iloc[0]
+    return {name:float(summary[name]) if np.isfinite(summary[name]) else None for name in names}

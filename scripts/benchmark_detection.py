@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage', choices=['prepare', 'pixels', 'infer', 'alternative', 'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report'])
+    parser.add_argument('stage', choices=['prepare', 'pixels', 'infer', 'alternative', 'association', 'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3'])
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
     parser.add_argument('--run-name', default='screen-b8')
@@ -22,13 +22,24 @@ def main():
     parser.add_argument('--batch-size', type=int, choices=[1, 8, 16, 32, 64], default=8)
     parser.add_argument('--method', choices=['100doh', 'egohos'])
     parser.add_argument('--objects', action='store_true', help='Also run the EgoHOS contact/object cascade')
+    parser.add_argument('--tracker', choices=['native', 'highest', 'iou', 'bytetrack', 'botsort', 'tracktrack'],
+                        help='Run this selected tracker bidirectionally; omit for the six forward comparisons')
     args = parser.parse_args()
-    settings = json.loads(args.settings.read_text())
+    complete_settings = settings = json.loads(args.settings.read_text())
     if args.sequence:
-        settings['clips'] = [c for c in settings['clips'] if c['sequence_id'] == args.sequence]
+        settings = {**settings, 'clips':[c for c in settings['clips'] if c['sequence_id'] == args.sequence]}
         if not settings['clips']:
             parser.error('Sequence is not in the configured selection')
-    if args.stage in ('a2', 'a2-report'):
+    if args.stage == 'association':
+        from egocentric_pipeline.evaluation.association_study import run_association_clip
+        for clip in settings['clips']:
+            run_association_clip(complete_settings, args.output, clip['sequence_id'], bidirectional_method=args.tracker)
+    elif args.stage == 'a3':
+        if args.sequence:
+            parser.error('A3 requires the complete frozen collection')
+        from egocentric_pipeline.evaluation.association_study import run_association_study
+        print(run_association_study(settings, args.settings, args.output, ROOT))
+    elif args.stage in ('a2', 'a2-report'):
         if args.sequence:
             parser.error('A2 comparison requires the complete frozen collection')
         from egocentric_pipeline.evaluation.detection_study import run_alternative_study, summarize_alternative_study

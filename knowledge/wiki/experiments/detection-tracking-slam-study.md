@@ -128,6 +128,38 @@ including A1 gate behavior, segmentation extents/identity and the released
 HandFlow veto. The first new segmentation assertion used an unnecessarily strict
 float32 reduction tolerance; its failure log is preserved separately.
 
+## Prepared A3 association contract
+
+The CPU association implementation compares native HaWoR selection/fallback,
+highest confidence per side (fixed side IDs, no temporal model), class-agnostic
+IoU association, and installed Ultralytics ByteTrack, BoT-SORT and TrackTrack.
+IoU uses maximum-cardinality matching at 0.3 with a 30-frame gap limit; other
+trackers retain their released default settings, recorded per run. Defaults have
+ReID disabled. The WiLoR pose path supplies no pre-NMS TrackTrack proposals.
+Every frame advances tracker time, including frames with no detections. No gaps
+are interpolated. Native keeps its exact side-selection/fallback behavior; other
+trackers expose actual tracked observations and choose highest confidence per side.
+
+The best forward method will also run backward. Bidirectional output aligns IDs
+by at least three shared spatial matches (IoU ≥0.5), retains the longer-supported
+track's observed box on overlap, and fills observations available only in reverse.
+One-to-one track alignment prevents many-to-one ID merges; this is an explicitly
+defined offline variant, not a claim to reproduce a named bidirectional paper.
+
+Standard `motmetrics` 1.4.0 supplies IDF1, MOTA, identity switches and fragmentation
+on anatomical GT IDs; side-aware box accuracy remains separate. This dependency
+avoids recreating MOT accounting. Selection requires complete twenty-clip support,
+macro side F1 and localization recall within 0.002 of native, then maximizes the
+mean of side F1 and IDF1. Among candidates within 0.002 of the best quality score,
+choose the lowest measured association time. These settings precede any A3 result.
+
+Three [contract tests](../../../outputs/detection-study/logs/association-contract-tests.log)
+pass: MOT switching/gaps, reverse-prefix recovery without using side labels, and
+accuracy-before-speed selection. All six association methods executed forward
+and backward on a controlled missing-frame example in the actual HaWoR runtime:
+[runtime check](../../../outputs/detection-study/logs/association-runtime-check.log).
+The twenty-clip A3 comparison remains pending and requires complete A2 evidence.
+
 ## Source identification
 
 The user identified [ego2robot_blog](https://github.com/www-Ye/ego2robot_blog) for

@@ -288,5 +288,16 @@
         }
       }
     }
+  },
+  "association": {
+    "native_tracker": "tracktrack",
+    "iou_threshold": 0.3,
+    "maximum_gap_frames": 30,
+    "bidirectional_iou": 0.5,
+    "minimum_shared_frames": 3
+  },
+  "association_selection": {
+    "maximum_accuracy_drop": 0.002,
+    "quality_tolerance": 0.002
   }
 }

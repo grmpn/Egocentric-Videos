@@ -21,6 +21,10 @@ pytest==8.4.2
 hand_tracking_toolkit @ git+https://github.com/facebookresearch/hand_tracking_toolkit@1aed9608616f62b6468c9c1a1042d60e9c210c70
 webdataset==1.0.2
 braceexpand==0.1.7
+# Standard CLEAR MOT / IDF1 accounting for the approved hand tracker study.
+motmetrics==1.4.0
+pandas==2.2.3
+xmltodict==0.13.0
 
 # Existing workspace/viewer and CUDA sparse least-squares dependencies.
 scikit-robot==0.3.39
