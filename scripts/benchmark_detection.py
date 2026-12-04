@@ -31,11 +31,14 @@ def main():
     parser.add_argument('--mask-detector', choices=['native', 'optimized', 'refined', 'huro', 'ego2robot'])
     parser.add_argument('--objects', action='store_true', help='Also run the EgoHOS contact/object cascade')
     parser.add_argument('--hand-source', type=Path, help='Reuse completed EgoHOS hand masks for the object cascade')
+    parser.add_argument('--image-directory', type=Path, help='Aligned JPEG directory for one alternative-detector trial')
     parser.add_argument('--tracker', choices=['native', 'highest', 'iou', 'bytetrack', 'botsort', 'tracktrack'],
                         help='Run this selected tracker bidirectionally; omit for the six forward comparisons')
     args = parser.parse_args()
     if args.resume and args.stage != 'a2':
         parser.error('--resume is supported only for interrupted A2 queues')
+    if args.image_directory and (args.stage != 'alternative' or not args.sequence):
+        parser.error('--image-directory requires one alternative-detector sequence')
     complete_settings = settings = json.loads(args.settings.read_text())
     if args.sequence:
         settings = {**settings, 'clips':[c for c in settings['clips'] if c['sequence_id'] == args.sequence]}
@@ -135,7 +138,7 @@ def main():
         for clip in settings['clips']:
             function = run_100doh if args.method == '100doh' else run_egohos
             report = function(Path(clip['prepared_metadata']).parent/'rgb.mp4',
-                              args.output/'inputs'/clip['sequence_id']/'images',
+                              args.image_directory or args.output/'inputs'/clip['sequence_id']/'images',
                               args.output/args.run_name/clip['sequence_id'],
                               settings['alternative_detectors'][args.method], settings['frame_count'],
                               **({'objects': args.objects, 'hand_source':args.hand_source} if args.method == 'egohos' else {}))

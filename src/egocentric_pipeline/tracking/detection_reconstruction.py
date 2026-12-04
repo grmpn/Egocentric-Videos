@@ -107,10 +107,17 @@ def run_reconstruction(method, sequence, settings, study, destination, root, *, 
         images = None
         if method != 'gt':
             with component(report, 'detection', count):
+                detector_directory = destination/'detector'
                 if method == 'huro':
-                    from egocentric_pipeline.tracking.alternative_detectors import run_100doh
-                    detector_report = run_100doh(video, images_path, destination/'detector',
-                                                settings['alternative_detectors']['100doh'], count)
+                    # 100DoH and HaWoR both import a top-level `lib` package.
+                    # A fresh detector process keeps their module caches separate.
+                    subprocess.run([str(root/'.conda/envs/hawor/bin/python'), str(root/'scripts/benchmark_detection.py'),
+                        'alternative', '--method', '100doh', '--sequence', sequence, '--output', str(study),
+                        '--settings', str(destination/'settings.json'), '--run-name', str(detector_directory),
+                        '--image-directory', str(images_path)],
+                        cwd=root, check=True)
+                    detector_directory = detector_directory/sequence
+                    detector_report = json.loads((detector_directory/'run.json').read_text())
                 else:
                     from egocentric_pipeline.tracking.detection_experiment import run_wilor
                     choice = json.loads((study/'a1/best_wilor.json').read_text())
@@ -119,10 +126,10 @@ def run_reconstruction(method, sequence, settings, study, destination, root, *, 
                     # A1 can select native itself; optimized tracking still needs raw predictions.
                     if method != 'native' and mode == 'native':
                         mode = 'separate'
-                    detector_report = run_wilor(video, destination/'detector', {**settings['detector'], 'frame_count':count},
+                    detector_report = run_wilor(video, detector_directory, {**settings['detector'], 'frame_count':count},
                         mode=mode, batch_size=batch_size, image_directory=images_path, native_association=method == 'native')
                 report['detector'] = detector_report
-                with np.load(destination/'detector/detections.npz') as data:
+                with np.load(detector_directory/'detections.npz') as data:
                     raw, selected = data['raw'], data['output']
                     side_confidence = data['side_confidence'] if method == 'huro' else None
             gc.collect()

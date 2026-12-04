@@ -507,3 +507,12 @@ its first native trial started at 2026-12-04T22:01:23Z. Follow
 launch ended before creating any trial and is retained under
 `setup-attempts/a5-detached-start/`; it contributed no measurements. No collection
 recommendation or B1 masking result is available yet.
+
+
+The first HuRo collection attempt failed before reconstruction because 100DoH and
+HaWoR both use a top-level Python `lib` package. The adapter now runs 100DoH in a
+separate process on the trial's fresh JPEGs, retaining all startup time. Real HuRo
+refinement followed by HaWoR imports passes (`logs/huro-reconstruction-import-isolation.log`);
+full GPU verification awaits the next scheduled HuRo trial. The original failed
+clip-002772 attempt is preserved and must be retried after the live queue completes,
+before final A5 selection or B1. Other method trials continue independently.
