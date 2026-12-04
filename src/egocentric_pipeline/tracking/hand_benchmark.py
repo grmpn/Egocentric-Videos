@@ -29,12 +29,7 @@ def component(report, name, frames, *, processed_frames=None, frame_unit="RGB fr
 
 def hawor_prediction(prepared, output, root, report, monitor):
     """Run unchanged HaWoR, preserving its final native infilling and both hands."""
-    from scipy.spatial.transform import Rotation
-
-    from egocentric_pipeline.geometry.gravity_alignment import load_camera_trajectory
-    from egocentric_pipeline.geometry.hand_geometry import load_mano_model, reconstruct_mano
     from egocentric_pipeline.tracking.hawor_runner import run_hawor
-    from egocentric_pipeline.tracking.world_export import export_world
 
     count = prepared.metadata.prepared["frame_count"]
     inference = run_hawor(prepared, output / "native", root / "external/HaWoR",
@@ -48,8 +43,18 @@ def hawor_prediction(prepared, output, root, report, monitor):
             "timing_note": inference["timing_method"]})
     if inference["status"] != "completed":
         raise RuntimeError(f"Native HaWoR failed; inspect {inference['log']}")
+    return export_hawor_geometry(prepared, Path(inference["native_directory"]), output, root, report)
+
+
+def export_hawor_geometry(prepared, native, output, root, report):
+    """Export completed native reconstruction using the shared benchmark geometry."""
+    from scipy.spatial.transform import Rotation
+    from egocentric_pipeline.geometry.gravity_alignment import load_camera_trajectory
+    from egocentric_pipeline.geometry.hand_geometry import load_mano_model, reconstruct_mano
+    from egocentric_pipeline.tracking.world_export import export_world
+
+    count = prepared.metadata.prepared["frame_count"]
     with component(report, "native_export_and_geometry", count, processed_frames=2 * count, frame_unit="hand frames") as stage:
-        native = Path(inference["native_directory"])
         export_world(native, prepared, output, upstream_stages_completed=True)
         with np.load(output / "trajectory_world.npz", allow_pickle=False) as archive:
             world = dict(archive)

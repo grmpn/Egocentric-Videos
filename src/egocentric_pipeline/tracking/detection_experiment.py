@@ -53,7 +53,7 @@ def hawor_side_selection(rows):
     return np.asarray(selected).reshape(-1, 8)
 
 
-def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, image_directory=None):
+def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, image_directory=None, native_association=True):
     """One clip, one fresh model; timing includes synchronization and CPU transfer.
 
     With image_directory, every mode uses the same native HaWoR JPEG pixels.
@@ -63,6 +63,8 @@ def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, imag
     memory mode decodes the MP4 directly for preliminary screening only.
     Decode/loading/warmup are separate from warm measured inference and total time.
     """
+    if mode == 'native' and not native_association:
+        raise ValueError('Native mode always includes native association')
     import cv2
     import torch
     import ultralytics
@@ -157,7 +159,7 @@ def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, imag
                     print(f'{destination.name}: inferred {min(offset+batch_size, frame_count)}/{frame_count}', flush=True)
         report['inference_s'] = time.perf_counter() - timer
         raw, output = np.concatenate(raw_rows), np.concatenate(output_rows)
-        if files and mode != 'native':
+        if files and mode != 'native' and native_association:
             config = YAML.load(check_yaml(model.predictor.args.tracker))
             tracker = TRACKER_MAP[config['tracker_type']](IterableSimpleNamespace(**config))
             if model.predictor.args.task != 'pose':
@@ -178,8 +180,9 @@ def run_wilor(video, destination, settings, *, mode='memory', batch_size=8, imag
             report['inference_s'] += association_seconds[0]
         report['association_s'] = association_seconds[0]
         report['detection_s'] = report['inference_s'] - association_seconds[0]
-        if files:
+        if files and native_association:
             output = hawor_side_selection(output)
+        report['native_association'] = native_association
         np.savez_compressed(destination / 'detections.npz', raw=raw, output=output,
                             frame_index=np.arange(frame_count))
         report.update(status='completed', frame_count=frame_count,

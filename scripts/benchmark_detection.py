@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT / 'src'))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage', choices=['prepare', 'pixels', 'infer', 'alternative', 'association', 'identity-reverse',
+    parser.add_argument('stage', choices=['prepare', 'pixels', 'oracle-masks', 'infer', 'alternative', 'association', 'identity-reverse',
+                                         'reconstruct', 'a5', 'a5-report',
                                          'score', 'render', 'a1', 'a1-report', 'a2', 'a2-report', 'a3', 'a4'])
     parser.add_argument('--settings', type=Path, default=ROOT / 'configs/experiments/detection_study.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'outputs/detection-study')
@@ -21,7 +22,8 @@ def main():
     parser.add_argument('--mode', choices=['memory', 'native', 'separate'], default='memory')
     parser.add_argument('--native-pixels', action='store_true', help='Use matched HaWoR JPEG images for A1')
     parser.add_argument('--batch-size', type=int, choices=[1, 8, 16, 32, 64], default=8)
-    parser.add_argument('--method', choices=['100doh', 'egohos'])
+    parser.add_argument('--method', choices=['100doh', 'egohos', 'native', 'optimized', 'refined', 'huro', 'ego2robot', 'gt'])
+    parser.add_argument('--trial-output', type=Path, help='Unique fresh reconstruction destination')
     parser.add_argument('--objects', action='store_true', help='Also run the EgoHOS contact/object cascade')
     parser.add_argument('--tracker', choices=['native', 'highest', 'iou', 'bytetrack', 'botsort', 'tracktrack'],
                         help='Run this selected tracker bidirectionally; omit for the six forward comparisons')
@@ -31,7 +33,25 @@ def main():
         settings = {**settings, 'clips':[c for c in settings['clips'] if c['sequence_id'] == args.sequence]}
         if not settings['clips']:
             parser.error('Sequence is not in the configured selection')
-    if args.stage == 'identity-reverse':
+    if args.stage == 'reconstruct':
+        import time
+        started = time.monotonic()
+        from egocentric_pipeline.tracking.detection_reconstruction import METHODS, run_reconstruction
+        if args.method not in METHODS or not args.sequence or args.trial_output is None:
+            parser.error('Reconstruction requires a method, sequence and unique --trial-output')
+        print(run_reconstruction(args.method, args.sequence, settings, args.output, args.trial_output, ROOT, started=started)['status'])
+    elif args.stage in ('a5', 'a5-report'):
+        from egocentric_pipeline.evaluation.reconstruction_study import run_reconstruction_study, score_reconstruction_study
+        if args.sequence:
+            parser.error('A5 manages the matched collection itself')
+        if args.stage == 'a5':
+            run_reconstruction_study(settings, args.settings, args.output, ROOT)
+        else:
+            score_reconstruction_study(settings, args.output)
+    elif args.stage == 'oracle-masks':
+        from egocentric_pipeline.evaluation.slam_masks import prepare_oracle_masks
+        prepare_oracle_masks(settings, args.output)
+    elif args.stage == 'identity-reverse':
         from egocentric_pipeline.evaluation.identity_study import run_reverse_identity
         for clip in settings['clips']:
             run_reverse_identity(settings, args.output, clip['sequence_id'])
@@ -74,8 +94,8 @@ def main():
         from egocentric_pipeline.evaluation.detection_study import prepare_pixels
         prepare_pixels(settings, args.output)
     elif args.stage == 'alternative':
-        if args.method is None:
-            parser.error('Alternative inference requires --method')
+        if args.method not in ('100doh', 'egohos'):
+            parser.error('Alternative inference requires --method 100doh or egohos')
         from egocentric_pipeline.tracking.alternative_detectors import run_100doh, run_egohos
         for clip in settings['clips']:
             function = run_100doh if args.method == '100doh' else run_egohos

@@ -255,6 +255,10 @@
       "compatibility_patch": "https://github.com/3587jjh/HuRo/blob/aeaae17f0fd51cc325b030bbef79ceb68a25199e/submodules_patches/100doh.patch",
       "checkpoint_url": "https://github.com/3587jjh/HuRo/releases/download/assets/faster_rcnn_1_8_132028.pth",
       "checkpoint_md5": "f0b494c2d38f8773cef15f2573dced45"
+    },
+    "huro": {
+      "url": "https://github.com/3587jjh/HuRo",
+      "revision": "aeaae17f0fd51cc325b030bbef79ceb68a25199e"
     }
   },
   "alternative_detectors": {
@@ -309,5 +313,38 @@
     "segmentation_minimum_pixels": 16,
     "segmentation_containment": 0.5,
     "conflict_support_frames": 30
+  },
+  "masking": {
+    "hot3d_clips_source": "external/hot3d/hot3d/clips",
+    "object_translation_m": 0.02,
+    "object_rotation_deg": 5.0,
+    "box_dilation_fraction": 0.15
+  },
+  "reconstruction_evaluation": {
+    "alignment_mode": "initial_se3",
+    "initial_alignment_s": 1.0,
+    "rpe_intervals_s": [
+      0.5,
+      2.0,
+      4.0
+    ],
+    "scale_interval_s": 1.0,
+    "scale_min_gt_displacement_m": 0.01,
+    "timestamp_tolerance_s": 0.0001
+  },
+  "published_refinements": {
+    "huro": {
+      "source": "external/HuRo",
+      "tracker_package": "data/tools/huro-tracker",
+      "ultralytics_version": "8.4.32",
+      "minimum_track_length": 16,
+      "crop_dilation": 1.2,
+      "maximum_crop_outside": 0.1
+    },
+    "ego2robot": {
+      "confidence": 0.3,
+      "config": "configs/arx.yaml",
+      "dynhamr_enabled": false
+    }
   }
 }

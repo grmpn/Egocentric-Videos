@@ -19,14 +19,16 @@ JOINT_ORDER = "mano21_thumb_first_v1"
 HANDS = ("left", "right")
 
 
-def validate_trajectory(data):
+def validate_trajectory(data, *, require_gravity=True):
     """Reject inconsistent time, identity, units/geometry and validity contracts."""
     times = np.asarray(data["timestamp_s"])
     n = len(times)
     shapes = {"timestamp_s": (n,), "frame_index": (n,), "joints_camera_m": (n, 2, 21, 3),
               "joints_world_m": (n, 2, 21, 3), "wrist_rotation_world": (n, 2, 3, 3),
               "camera_to_world": (n, 4, 4), "hand_valid": (n, 2), "camera_valid": (n,),
-              "direct_valid": (n, 2), "infilled": (n, 2), "up_world": (3,)}
+              "direct_valid": (n, 2), "infilled": (n, 2)}
+    if require_gravity:
+        shapes['up_world'] = (3,)
     if n < 2 or not np.isfinite(times).all() or np.any(np.diff(times) <= 0):
         raise ValueError("Need at least two strictly increasing finite timestamps")
     for name, shape in shapes.items():
@@ -60,13 +62,14 @@ def validate_trajectory(data):
     composed = np.einsum("tij,thkj->thki", poses[:, :3, :3], data["joints_camera_m"]) + poses[:, None, None, :3, 3]
     if not np.allclose(composed[world], data["joints_world_m"][world], atol=2e-5, rtol=1e-6):
         raise ValueError("World/camera joints disagree; check transform direction, units and timestamps")
-    gravity_basis(data["up_world"])
+    if require_gravity:
+        gravity_basis(data["up_world"])
 
 
-def load_trajectory(path):
+def load_trajectory(path, *, require_gravity=True):
     with np.load(path, allow_pickle=False) as archive:
         data = dict(archive)
-    validate_trajectory(data)
+    validate_trajectory(data, require_gravity=require_gravity)
     return data
 
 
@@ -104,6 +107,34 @@ def initial_yaw_translation(predicted, reference, times, valid, window_s):
     translation = mb - rotation @ ma
     return {"rotation": rotation, "translation": translation, "yaw_rad": float(yaw),
             "fit_samples": int(support.sum()), "window_s": float(window_s)}
+
+
+def initial_se3(predicted, reference, times, valid, window_s):
+    """One rigid fit over the initial window, pooling both wrists; scale stays 1.
+
+    Reuse SciPy's proper-rotation Kabsch fit. Fewer than three noncollinear points
+    cannot identify a full SE(3) transform and remain unavailable. Never move the
+    fit window to later frames or use a gravity vector in this mode.
+    """
+    support = valid & ((times-times[0]) < window_s)[:, None]
+    a, b = predicted[support], reference[support]
+    if len(a) < 3:
+        return None
+    ma, mb = a.mean(0), b.mean(0)
+    aa, bb = a-ma, b-mb
+    if np.linalg.matrix_rank(aa) < 2 or np.linalg.matrix_rank(bb) < 2:
+        return None
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', UserWarning)
+        try:
+            rotation, residual = Rotation.align_vectors(bb, aa)
+        except UserWarning:
+            return None
+    matrix = rotation.as_matrix()
+    return dict(rotation=matrix, translation=mb-matrix@ma, scale=1.,
+                fit_samples=int(support.sum()), window_s=float(window_s),
+                fit_rmse_m=float(residual/np.sqrt(len(a))),
+                source_singular_values_m=np.linalg.svd(aa, compute_uv=False))
 
 
 def interval_pairs(times, frame_index, valid, interval_s, tolerance_s):
@@ -208,22 +239,30 @@ def evaluate_trajectory(predicted, reference, settings, *, common_support=None):
     Initial alignment always uses the method's own initial support so comparing
     support does not change the fitted trajectory. Completeness always uses GT.
     """
+    alignment_mode = settings.get('alignment_mode', 'gravity_yaw')
+    if alignment_mode not in ('gravity_yaw', 'initial_se3'):
+        raise ValueError(f'Unknown trajectory alignment mode: {alignment_mode}')
     for data in (predicted, reference):
-        validate_trajectory(data)
+        validate_trajectory(data, require_gravity=alignment_mode == 'gravity_yaw')
     if (not np.array_equal(predicted["frame_index"], reference["frame_index"])
             or not np.allclose(predicted["timestamp_s"], reference["timestamp_s"], atol=1e-8, rtol=0)):
         raise ValueError("Prediction and reference must share the exact frame/timestamp mapping")
-    pred, gt = level_world(predicted), level_world(reference)
+    if alignment_mode == 'gravity_yaw':
+        pred, gt = level_world(predicted), level_world(reference)
+        fit = initial_yaw_translation
+    else:
+        pred, gt = predicted, reference
+        fit = initial_se3
     times, frames = gt["timestamp_s"], gt["frame_index"]
     support = metric_support(pred, gt)
     pw, gw = pred["joints_world_m"][:, :, 0], gt["joints_world_m"][:, :, 0]
-    alignment = initial_yaw_translation(pw, gw, times, support["world"], settings["initial_alignment_s"])
+    alignment = fit(pw, gw, times, support["world"], settings["initial_alignment_s"])
     aligned = np.full_like(pw, np.nan) if alignment is None else pw @ alignment["rotation"].T + alignment["translation"]
     # The camera diagnostic must not inherit an alignment or validity mask from
     # estimated hands: either would mix hand errors into the camera measurement.
     gt_hand = np.einsum("tij,thj->thi", pred["camera_to_world"][:, :3, :3], gt["joints_camera_m"][:, :, 0])
     gt_hand += pred["camera_to_world"][:, None, :3, 3]
-    camera_alignment = initial_yaw_translation(gt_hand, gw, times, support["gt_hand"], settings["initial_alignment_s"])
+    camera_alignment = fit(gt_hand, gw, times, support["gt_hand"], settings["initial_alignment_s"])
     gt_hand_aligned = (np.full_like(gt_hand, np.nan) if camera_alignment is None else
                        gt_hand @ camera_alignment["rotation"].T + camera_alignment["translation"])
     if common_support is not None:
@@ -273,6 +312,6 @@ def evaluate_trajectory(predicted, reference, settings, *, common_support=None):
     alignment_report = None if alignment is None else {key: value.tolist() if isinstance(value, np.ndarray) else value for key, value in alignment.items()}
     camera_alignment_report = None if camera_alignment is None else {
         key: value.tolist() if isinstance(value, np.ndarray) else value for key, value in camera_alignment.items()}
-    return {"hands": hands, "alignment": alignment_report,
+    return {"hands": hands, "alignment": alignment_report, "alignment_mode": alignment_mode,
             "gt_hand_alignment": camera_alignment_report,
             "support": "common" if common_support is not None else "method"}, curves

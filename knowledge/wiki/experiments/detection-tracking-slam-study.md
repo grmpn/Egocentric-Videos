@@ -212,7 +212,7 @@ BoT-SORT output, detector-confidence-weighted side probabilities, track-length
 and image-half checks, and simultaneous-side conflict handling; stage 4 consumes
 only refined side confidence ≥0.5. Faithful A5 execution needs this pinned tracker
 path, without changing the live HaWoR runtime. Source excerpts are preserved as
-`source-review/huro-stage3.py` and `huro-stage4.py`; this adapter is still pending.
+`source-review/huro-stage3.py` and `huro-stage4.py`; the detection-only adapter now passes its controlled runtime check.
 
 [EgoHOS](https://github.com/owenzlz/EgoHOS) documents left/right hand and interacting
 object labels, with no independent forearm category. B1 must document the extent
@@ -250,3 +250,49 @@ overwrite is now limited to mutable queue/score reports. Six detection/queue
 including failed subprocess accounting and refusing an existing run destination.
 The corrected 140-trial queue started at 2026-12-04T19:47:40Z; monitor
 [its log](../../../outputs/detection-study/logs/a1-queue.log) and live execution handle.
+
+
+## A5/B1 preparation (not downstream results)
+
+The shared trajectory evaluator now supports `alignment_mode=initial_se3`: one
+proper rigid transform over both wrists in the fixed first second, with scale
+fixed to 1. No gravity field is required or consumed. Insufficient noncollinear
+initial support produces an unavailable alignment, never a later-window fit.
+The existing gravity/yaw mode remains the default for historical benchmarks.
+
+HuRo runs its released custom BoT-SORT constructor and crop-boundary helper from
+pinned source, with Ultralytics 8.4.32/lap 0.5.13 installed separately under
+`data/tools/huro-tracker`. Its IO-coupled side-voting loop is adapted to the common
+rows. Stage-4 detection filtering also rejects a 1.2× square crop with >10% outside
+the image. Reconstruction-specific gap filling and sequence rules are excluded.
+The controlled two-hand runtime check passed (`logs/setup/huro-refinement-check.log`).
+Ego2robot's ARX threshold/image-half/highest-confidence rules have contract checks.
+All 23 trajectory, oracle-rasterization and published-refinement checks passed in
+`logs/se3-oracle-published-tests-final.log`; an initial test used exact floating-point
+equality and was corrected to a numerical tolerance without changing production.
+
+GT mask preparation completed for all twenty clips under `oracle-masks/<clip>`.
+Hand masks are projected MANO triangle unions. Moving-object masks use the official
+HOT3D `masks_amodal` 3D-model renders (not the SAM2 modal masks), rectified with the
+same calibration and nearest-neighbor interpolation. Object motion means maximum
+whole-clip GT excursion from its initial pose ≥2 cm or ≥5 degrees. This is an oracle
+pose-based label, not a claim of semantic manipulation. Official object renders
+retain native vignette exclusion. The twelve-frame `oracle-masks/review.jpg` was
+visually inspected: projected hands/objects align with RGB, including clip 002881.
+Mask preparation completion does not establish any B1 SLAM improvement.
+
+
+A5 now has a fresh-process runner that replaces only detection inputs and invokes
+the pinned HaWoR hand estimator, DROID/Metric3D and infiller unchanged. The shared
+geometry exporter is reused. Every trial starts with fresh native JPEG extraction;
+all branches exclude the same already-prepared RGB rectification. The GT branch
+alone reads reference boxes/sides. Detector loading/warmup, association, optional
+fresh EgoHOS, reconstruction and export are timed, with device-wide resource
+monitoring explicitly including other applications. No result is available yet.
+The five-clip queue expands by three worst-screened remaining clips if optimized
+or refined wrist-error paired bootstrap intervals include zero or fewer than five
+pairs complete. Intervals are descriptive on selected development clips.
+
+The complete 6,000-PNG binary/shape/frame-count audit passed in
+`logs/oracle-mask-audit.json`, after replacing the interrupted audit's expensive
+unique-value sorting with OpenCV binary-range counting.

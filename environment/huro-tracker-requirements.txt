@@ -1,0 +1,5 @@
+# Detection-only HuRo comparison. Install --no-deps --target data/tools/huro-tracker
+# with HaWoR Python 3.10; never replace the live HaWoR Ultralytics installation.
+# Pins from HuRo aeaae17f0fd51cc325b030bbef79ceb68a25199e/setup/setup.sh.
+ultralytics==8.4.32
+lap==0.5.13

@@ -91,6 +91,36 @@ def test_gravity_yaw_translation_gauge_removed_but_scale_preserved():
     assert report["hands"]["left"]["scale_ratio"]["value"] == pytest.approx(2)
 
 
+def test_initial_se3_uses_no_gravity_and_does_not_fit_scale_or_later_drift():
+    gt = trajectory()
+    pred = deepcopy(gt)
+    rotation = Rotation.from_euler('xyz', [31, -27, 113], degrees=True).as_matrix()
+    shift = np.array([3, 2, -5])
+    pred['joints_world_m'] = gt['joints_world_m']@rotation.T+shift
+    pred['wrist_rotation_world'] = rotation@gt['wrist_rotation_world']
+    pred['camera_to_world'][:, :3, :3] = rotation@gt['camera_to_world'][:, :3, :3]
+    pred['camera_to_world'][:, :3, 3] = gt['camera_to_world'][:, :3, 3]@rotation.T+shift
+    del pred['up_world'], gt['up_world']
+    settings = {**SETTINGS, 'alignment_mode':'initial_se3'}
+    report, _ = evaluate_trajectory(pred, gt, settings)
+    assert report['alignment']['scale'] == 1 and report['alignment']['fit_samples'] == 60
+    assert report['hands']['left']['initial_wrist_error']['value'] == pytest.approx(0, abs=1e-8)
+    pred['joints_world_m'][60:] += [1, 0, 0]
+    update_local(pred)
+    drifted, _ = evaluate_trajectory(pred, gt, settings)
+    np.testing.assert_allclose(drifted['alignment']['rotation'], report['alignment']['rotation'])
+    assert drifted['hands']['left']['initial_wrist_error']['value'] > 500
+    pred = deepcopy(gt)
+    pred['joints_world_m'] *= 2
+    update_local(pred)
+    scaled, _ = evaluate_trajectory(pred, gt, settings)
+    assert scaled['hands']['left']['initial_wrist_error']['value'] > 50
+    assert scaled['hands']['left']['scale_ratio']['value'] == pytest.approx(2)
+    pred['hand_valid'][:30] = pred['direct_valid'][:30] = False
+    missing, _ = evaluate_trajectory(pred, gt, settings)
+    assert missing['alignment'] is None
+
+
 def test_gt_camera_diagnostic_removes_only_camera_drift():
     gt = trajectory()
     pred = deepcopy(gt)
