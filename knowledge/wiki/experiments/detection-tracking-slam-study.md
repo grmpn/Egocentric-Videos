@@ -391,10 +391,11 @@ SE(3) and 2.771 mm under Sim(3), versus native 6.032/5.488 mm. Its fitted Sim(3)
 scale is 1.303, versus native 1.050. GT hands plus moving objects gives
 3.749/3.012 mm. These single-clip findings motivate retaining both alignment
 results; they do not establish the final choice (`logs/b1-high-motion-review.log`).
-The first fifty trials (five full clips) pass a collection checkpoint audit of
+The first hundred trials (ten full clips) pass a collection checkpoint audit of
 dense poses, exact frame/time mappings, metric scaling, mask source/area, complete
 SE(3)/Sim(3) metric support and full-process timings. No failures occurred in
-these fifty trials (`logs/b1-first-fifty-audit.log`); fifteen clips remain.
+these hundred trials (`logs/b1-first-hundred-audit.log`); ten clips remain. The
+earlier five-clip audit is retained in `logs/b1-first-fifty-audit.log`.
 The difficult clip 003163
 [ten-mask sheet](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg)
 also shows the intended hand-only versus full sleeve/forearm extent.
