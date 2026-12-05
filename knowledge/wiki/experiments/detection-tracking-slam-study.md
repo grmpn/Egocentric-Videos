@@ -396,6 +396,20 @@ dense poses, exact frame/time mappings, metric scaling, mask source/area, comple
 SE(3)/Sim(3) metric support and full-process timings. No failures occurred in
 these hundred trials (`logs/b1-first-hundred-audit.log`); ten clips remain. The
 earlier five-clip audit is retained in `logs/b1-first-fifty-audit.log`.
+The difficult 003163 [camera review](../../../outputs/detection-study/b1/clip-003163-camera-review.png)
+shows the opposite tradeoff to 003263: hands/arms lowers SE(3) ATE to 4.05 mm
+from native 6.31 mm, but increases Sim(3) ATE to 1.31 mm from 0.85 mm. All ten
+methods completed with both alignments (`logs/b1-clip-003163-review.log`).
+The carried-plate 002793 [object-mask review](../../../outputs/detection-study/b1/clip-002793-camera-review-objects.png)
+shows no corresponding gain from masking its object: no-mask SE(3)/Sim(3) ATE
+is 6.66/1.99 mm, predicted hands/objects 6.68/2.01 mm, and GT hands/moving objects
+9.81/2.04 mm. This is a single-clip observation, not a general bottleneck conclusion
+(`logs/b1-clip-002793-review.log`).
+On the worst screened detection clip, 002881, the [camera review](../../../outputs/detection-study/b1/clip-002881-camera-review.png)
+shows native SE(3)/Sim(3) ATE 6.67/1.08 mm, hands/arms 1.17/0.99 mm and no mask
+1.63/1.24 mm. Better arm coverage coincides with lower error here, but removing
+the native mask also improves SE(3) substantially. Detector misses alone do not
+establish a segmentation bottleneck (`logs/b1-clip-002881-review.log`).
 The difficult clip 003163
 [ten-mask sheet](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg)
 also shows the intended hand-only versus full sleeve/forearm extent.
