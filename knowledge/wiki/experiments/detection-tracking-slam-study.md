@@ -391,11 +391,12 @@ SE(3) and 2.771 mm under Sim(3), versus native 6.032/5.488 mm. Its fitted Sim(3)
 scale is 1.303, versus native 1.050. GT hands plus moving objects gives
 3.749/3.012 mm. These single-clip findings motivate retaining both alignment
 results; they do not establish the final choice (`logs/b1-high-motion-review.log`).
-The first hundred trials (ten full clips) pass a collection checkpoint audit of
+The first 150 trials (fifteen full clips) pass a collection checkpoint audit of
 dense poses, exact frame/time mappings, metric scaling, mask source/area, complete
 SE(3)/Sim(3) metric support and full-process timings. No failures occurred in
-these hundred trials (`logs/b1-first-hundred-audit.log`); ten clips remain. The
-earlier five-clip audit is retained in `logs/b1-first-fifty-audit.log`.
+these 150 trials (`logs/b1-first-150-audit.log`); five clips remain. Earlier
+checkpoints remain in `logs/b1-first-fifty-audit.log` and
+`logs/b1-first-hundred-audit.log`.
 The difficult 003163 [camera review](../../../outputs/detection-study/b1/clip-003163-camera-review.png)
 shows the opposite tradeoff to 003263: hands/arms lowers SE(3) ATE to 4.05 mm
 from native 6.31 mm, but increases Sim(3) ATE to 1.31 mm from 0.85 mm. All ten
