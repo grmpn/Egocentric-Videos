@@ -374,11 +374,27 @@ match exactly. Relative metric-scale difference is 0.111%; metric camera
 translation differs by 0.0143 mm RMS / 0.0680 mm maximum, and rotation by at most
 0.00242°. This small observed repeat variation is recorded in
 `logs/b1-native-a5-parity.log`; it is not a claim of deterministic inference.
+Rescoring the five existing A5 native cameras with B1 metrics adds a repeat
+comparison without extra GPU trials: all five retain identical keyframe indices,
+with maximum absolute ATE changes of 0.326 mm SE(3) and 0.370 mm Sim(3).
+This observed baseline repeat variation does not characterize every method or
+clip ([records](../../../outputs/detection-study/b1/native-repeat-comparison.json),
+`logs/b1-native-five-repeat-review.log`).
 All ten methods completed on the first clip with full coverage and available
 SE(3)/Sim(3) metrics. Its [camera review](../../../outputs/detection-study/b1/clip-002772-camera-review.png)
 was inspected: the shown paths follow GT closely, with reduced differences after
 scale fitting. This low-motion example does not establish the collection ranking
 (`logs/b1-first-clip-review.log`).
+The higher-translation/higher-rotation 003263 [camera review](../../../outputs/detection-study/b1/clip-003263-camera-review.png)
+shows a material alignment-dependent ranking: hands/arms ATE is 12.542 mm under
+SE(3) and 2.771 mm under Sim(3), versus native 6.032/5.488 mm. Its fitted Sim(3)
+scale is 1.303, versus native 1.050. GT hands plus moving objects gives
+3.749/3.012 mm. These single-clip findings motivate retaining both alignment
+results; they do not establish the final choice (`logs/b1-high-motion-review.log`).
+The first fifty trials (five full clips) pass a collection checkpoint audit of
+dense poses, exact frame/time mappings, metric scaling, mask source/area, complete
+SE(3)/Sim(3) metric support and full-process timings. No failures occurred in
+these fifty trials (`logs/b1-first-fifty-audit.log`); fifteen clips remain.
 The difficult clip 003163
 [ten-mask sheet](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg)
 also shows the intended hand-only versus full sleeve/forearm extent.
@@ -392,6 +408,13 @@ A5/B1 primary end-to-end wall time includes the queue's full subprocess interval
 including interpreter/import startup. Internal pipeline timing remains separately
 reported; mask preparation is charged as documented above. The unmasked runner
 never consumes the saved zero-mask diagnostic, so its preparation charge is zero.
+The derived mask-plus-SLAM cost sums measured separate stages; it is not a
+measurement of an integrated hand-reconstruction run. Detection or hand-estimation
+outputs may already be required in that workflow, reducing incremental mask cost.
+In particular, this study's native masks come from baseline native detections;
+the masks produced by optimized hand estimation are not a separate B1 candidate.
+Standalone costs must therefore not be presented as exact incremental costs of
+the selected A5 reconstruction configuration.
 The final scorer also corrects this cost for early preparation receipts while
 retaining their actual diagnostic-writing measurements. Three focused checks
 pass in `logs/b1-no-mask-cost-tests.log`. Fifteen focused checks
