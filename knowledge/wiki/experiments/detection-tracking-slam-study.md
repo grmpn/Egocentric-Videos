@@ -1,7 +1,7 @@
 # HOT3D detection, tracking and SLAM masking evidence
 
 The [approved plan](../plans/detection-tracking-slam-study.md) owns A1–A5 and B1.
-A1–A5 are complete; **B1 is running** as of 2026-12-04. Production defaults
+A1–A5 are complete; **B1 is running** as of 2026-12-05 UTC. Production defaults
 and the separately paused reconstruction-method comparison remain unchanged.
 
 ## Inputs and scoring
@@ -323,7 +323,7 @@ All twenty real source timestamp mappings also passed exact-GT scoring
 (`logs/slam-timestamp-check-final.log`). The first audit exposed occasional
 2.1 ms sensor jitter; nominal 15/30-frame RPE now reports actual interval ranges
 and permits quarter-frame jitter while rejecting missing/duplicate-frame gaps.
-No B1 SLAM result or mask recommendation is available yet.
+No aggregate B1 result or mask recommendation is available yet.
 
 
 B1 collection is running after terminal A5 and its reviewed optimized selection
@@ -354,8 +354,17 @@ was inspected. Fresh native-mask GPU inference also passed on non-A5 clip
 001917: 150 aligned boolean masks, exact composed-input parity, 52.439 s hand
 estimation and 99.015 s charged detector/import/estimator cost. Its
 [ten-mask review](../../../outputs/detection-study/b1/masks/clip-001917/review.jpg)
-was inspected (`logs/b1-fresh-native-mask-audit.log`). Preparation continues;
-no B1 SLAM result is available yet.
+was inspected (`logs/b1-fresh-native-mask-audit.log`). Preparation completed for
+all twenty clips on 2026-12-05 UTC. The collection audit passes all sixty process
+receipts, exact contact/object frame names and source links, twenty native arrays
+and two hundred dense boolean NPZ headers (`logs/b1-mask-collection-audit.log`).
+Representative array-content checks are recorded above; this is not an exhaustive
+second pass through every mask pixel. Fresh SLAM trials are now running.
+The first unmasked trial passes a saved-output audit: 150 proper finite poses,
+exact source times/indices and calibration, translation-only metric scaling,
+complete SE(3)/Sim(3) scoring and 135/120 half/one-second RPE pairs. Its measured
+full-process wall is 52.284 s (`logs/b1-first-slam-audit.log`). This is boundary
+verification on one clip, not a collection accuracy result.
 
 The camera-export preflight reconstructed all five A5 native camera trajectories
 using B1's xyzw camera-to-world/metre conversion and matched the existing exports
@@ -363,6 +372,11 @@ within 1.5e-8 (`logs/b1-camera-export-preflight.log`). This verifies the convers
 fresh B1/native numerical parity remains pending. The difficult clip 003163
 [ten-mask sheet](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg)
 also shows the intended hand-only versus full sleeve/forearm extent.
+Additional difficult-clip sheets 002793 and 002881 were inspected. At the sampled
+002793 frame, predicted and GT object masks cover the carried plate. At the 002881
+frame, box-based and native masks miss both hands, while full EgoHOS labels cover
+the hands and visible arm. These are input observations, not SLAM accuracy
+findings (`logs/b1-difficult-mask-review.log`).
 
 A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
 including interpreter/import startup. Internal pipeline timing remains separately
