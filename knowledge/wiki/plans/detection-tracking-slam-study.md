@@ -4,6 +4,9 @@ Approved · revision 1 · 2026-12-04 · user objective: “complete the followin
 any plan you make is automatically approved”. Approval event
 `20261204-detection-study-001` in the [December log](../logs/2026-12.jsonl).
 
+**Fulfilled 2026-12-05 UTC:** all A1–A5 and B1 comparisons executed and verified;
+[results and recommendations](../experiments/detection-tracking-slam-study.md).
+
 ## Objective and deliverable
 
 Complete the requested sequential A1–A5 detection/reconstruction progression,
@@ -64,7 +67,7 @@ total wall time, failures, memory and uncertainty. Recommendations must follow
 observed tradeoffs, including negative results. Save logs/tables/settings/visuals
 under `outputs/detection-study/`, update wiki/status/log and commit verified work.
 
-## Open decisions
+## Source clarifications
 
 The user identified [ego2robot_blog](https://github.com/www-Ye/ego2robot_blog)
 as the A5 source. Released EgoHOS hand labels include forearms; the hand-only

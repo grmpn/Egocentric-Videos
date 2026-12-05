@@ -1,7 +1,7 @@
 # HOT3D detection, tracking and SLAM masking evidence
 
 The [approved plan](../plans/detection-tracking-slam-study.md) owns A1–A5 and B1.
-A1–A5 are complete; **B1 is running** as of 2026-12-05 UTC. Production defaults
+**A1–A5 and B1 are complete**, verified 2026-12-05 UTC. Production defaults
 and the separately paused reconstruction-method comparison remain unchanged.
 
 ## Inputs and scoring
@@ -200,7 +200,7 @@ The user identified [ego2robot_blog](https://github.com/www-Ye/ego2robot_blog) f
 A5; inspected revision `244a4ee02f02b2e93e94a81f27963597e0815ce6`. Its
 [ARX configuration](https://github.com/www-Ye/ego2robot_blog/blob/244a4ee02f02b2e93e94a81f27963597e0815ce6/configs/arx.yaml)
 uses AnyHand/WiLoR, confidence 0.3 and `dynhamr_enabled: false`. The detection-only
-comparison will apply that threshold, image-half bbox-center handedness override,
+comparison applies that threshold, image-half bbox-center handedness override,
 and highest-confidence-per-side selection to the selected WiLoR observations.
 HaWoR reconstruction remains common. The optional Dyn-HaMR path's SAM3 validation,
 projected-keypoint edge filters, camera scaling and reconstruction refinement are
@@ -211,14 +211,12 @@ HuRo source revision `aeaae17f0fd51cc325b030bbef79ceb68a25199e` pins Ultralytics
 **8.4.32**, distinct from the installed HaWoR 8.4.146. Its stage 3 uses custom
 BoT-SORT output, detector-confidence-weighted side probabilities, track-length
 and image-half checks, and simultaneous-side conflict handling; stage 4 consumes
-only refined side confidence ≥0.5. Faithful A5 execution needs this pinned tracker
-path, without changing the live HaWoR runtime. Source excerpts are preserved as
+only refined side confidence ≥0.5. A5 uses this pinned tracker path without changing the live HaWoR runtime. Source excerpts are preserved as
 `source-review/huro-stage3.py` and `huro-stage4.py`; the detection-only adapter now passes its controlled runtime check.
 
 [EgoHOS](https://github.com/owenzlz/EgoHOS) documents left/right hand and interacting
-object labels, with no independent forearm category. B1 must document the extent
-of its native hand/arm masks versus the requested box-clipped hand-only masks;
-do not claim a separately predicted forearm class.
+object labels, with no independent forearm category. B1 documents its native
+hand/arm extent and the requested box-clipped hand-only proxy below.
 
 ## Commands
 
@@ -302,150 +300,99 @@ unique-value sorting with OpenCV binary-range counting.
 ## B1 mask and metric contracts
 
 All masks are aligned boolean `[frame,height,width]`; true means exclude.
-Predicted boxes use half-open pixel rectangles, dilated by 15% of width/height on
-each edge for the dilation variant. EgoHOS hand-only means its native hand/arm
-labels intersected with predicted boxes; hand/arm variants retain their full
-extent. Object variants add all nonzero first-order interacting-object labels,
-without using GT motion. The two GT variants exclusively use the oracle masks.
+Predicted boxes use the A5-selected WiLoR/highest-per-side observations and
+half-open pixel rectangles. Dilation adds 15% of width/height on each edge.
+EgoHOS hand-only intersects its native hand/arm labels with predicted boxes;
+hand/arm variants retain their full extent, including visible sleeves. There is
+no independent anatomical forearm class. Object variants add all nonzero
+first-order interacting-object labels without GT motion. Oracle masks use the
+GT mesh contracts above; their amodal extent and motion selection differ from
+predicted segmentation, so they are not an isolated segmentation-quality test.
 
-The prepared single-trial runner uses HaWoR's actual unmasked DROID path for
-`none`, and unchanged masked DROID for the other nine methods. All use the same
-native focal/center calibration and fresh Metric3D inference at their own DROID
-keyframes. Scale fitting uses HaWoR's thresholds and robust estimator, with a
-100-expansion failure bound to prevent an endless invalid fit. Mask preparation
-cost remains separate and must be included when recommending a practical pipeline.
+The runner uses HaWoR's actual unmasked DROID path for `none`, and unchanged
+masked DROID for the other nine methods. Every trial uses the same native
+focal/center calibration and fresh Metric3D inference at its own DROID keyframes.
+HaWoR's scale thresholds and robust estimator are preserved, with a 100-expansion
+failure bound. Metric scale multiplies camera translation only; exported poses
+are camera-to-world in metres with exact source timestamps.
 
-Scoring uses the already-pinned `evo==1.37.1` runtime: whole-trajectory SE(3) and
-Sim(3) alignment, translation/rotation ATE and all-pair 0.5/1-second translation/
-rotation RPE. Dense complete frame mapping is required; failed runs remain failures.
-Four focused geometry/mask checks passed (`logs/slam-mask-metric-tests-final.log`).
-All twenty real source timestamp mappings also passed exact-GT scoring
-(`logs/slam-timestamp-check-final.log`). The first audit exposed occasional
-2.1 ms sensor jitter; nominal 15/30-frame RPE now reports actual interval ranges
-and permits quarter-frame jitter while rejecting missing/duplicate-frame gaps.
-No aggregate B1 result or mask recommendation is available yet.
+Scoring uses `evo==1.37.1`: whole-trajectory SE(3)/Sim(3) alignment, translation
+and rotation ATE, and all-pair 0.5/1-second translation/rotation RPE. No gravity
+alignment is applied. Nominal 15/30-frame intervals report actual durations and
+permit quarter-frame sensor jitter while rejecting missing/duplicate-frame gaps.
+Complete dense frame mapping is required and failures remain in denominators.
+Four geometry/mask tests and all twenty exact-GT timestamp checks passed
+(`logs/slam-mask-metric-tests-final.log`, `logs/slam-timestamp-check-final.log`).
 
+The 200 fresh SLAM trials rotate method order by clip. Motion groups were fixed
+before results, using independent GT median thresholds of **0.139800 m** maximum
+translation and **24.914676°** maximum rotation from the first frame. Each high/low
+group has ten clips; “low” is relative to this collection. See the
+[motion scatter](../../../outputs/detection-study/motion-strata.png) and
+[membership table](../../../outputs/detection-study/motion-strata.csv).
+Tables report equal-weight clip means/medians and paired ATE differences from
+native masks; bootstrap intervals describe this selected development collection.
 
-B1 collection is running after terminal A5 and its reviewed optimized selection
-in `a5/best_reconstruction.json`; GT cannot
-become the predicted-box source. It reuses A2 hand masks for fresh EgoHOS contact/
-object inference, and completed A5 native masks where available. Remaining native
-masks use A1 native detections and the unchanged HaWoR hand estimator. Required
-model costs remain charged, including dependencies used through cached outputs;
-EgoHOS hands already required by identity refinement are not charged twice.
+Preparation reuses A2 hand segmentation for fresh EgoHOS contact/object inference.
+Native masks reuse five completed A5 runs; the other fifteen use A1 native
+detections and the unchanged HaWoR hand estimator. Required model costs remain
+charged even when their outputs are cached, without double-charging EgoHOS hands.
+Primary SLAM wall time includes the full subprocess, including interpreter/import
+startup; internal and warm DROID timings remain separate. Derived mask-plus-SLAM
+wall sums required model/array preparation and the fresh SLAM process. It is not
+an integrated reconstruction measurement. The unmasked path has zero preparation
+charge; its saved zero-mask diagnostic is not consumed. GT preparation is reported
+separately and is not treated as a free deployable pipeline. FPS summaries use
+per-clip rates, not reciprocals of mean wall time. Focused timing/recovery checks
+pass in `logs/resume-and-timing-tests-final.log`, `logs/b1-no-mask-cost-tests.log`
+and `logs/b1-process-fps-tests.log`.
 
-Each clip gets all ten compact boolean NPZ masks, cost/area records and a labeled
-review sheet. The 200 fresh SLAM trials rotate method order by clip. Tables retain
-failures, whole-collection means/medians and independent median splits for GT
-camera translation and rotation, plus paired ATE differences from native masks.
-The fixed GT median thresholds are 0.139800 m translation and 24.914676°
-rotation, yielding ten clips in each high/low group. The reviewed
-[scatter and labels](../../../outputs/detection-study/motion-strata.png) and
-[membership table](../../../outputs/detection-study/motion-strata.csv) precede
-all masking results; “low” is relative to this collection.
-Six orchestration/mask/evo checks pass in `logs/slam-study-orchestration-tests.log`,
-including cost deduplication, exact mask support and failed-run denominators.
-The first cached-hand GPU cascade passed: 150 aligned contact masks and 150
-object masks with the released label ranges, reusing completed A2 hands. All ten
-real mask arrays pass frame/shape/dtype, subset/union and native-source parity
-checks (`logs/b1-first-mask-audit.log`). The first
-[ten-mask review](../../../outputs/detection-study/b1/masks/clip-002772/review.jpg)
-was inspected. Fresh native-mask GPU inference also passed on non-A5 clip
-001917: 150 aligned boolean masks, exact composed-input parity, 52.439 s hand
-estimation and 99.015 s charged detector/import/estimator cost. Its
-[ten-mask review](../../../outputs/detection-study/b1/masks/clip-001917/review.jpg)
-was inspected (`logs/b1-fresh-native-mask-audit.log`). Preparation completed for
-all twenty clips on 2026-12-05 UTC. The collection audit passes all sixty process
-receipts, exact contact/object frame names and source links, twenty native arrays
-and two hundred dense boolean NPZ headers (`logs/b1-mask-collection-audit.log`).
-Representative array-content checks are recorded above; this is not an exhaustive
-second pass through every mask pixel. Fresh SLAM trials are now running.
-The first unmasked trial passes a saved-output audit: 150 proper finite poses,
-exact source times/indices and calibration, translation-only metric scaling,
-complete SE(3)/Sim(3) scoring and 135/120 half/one-second RPE pairs. Its measured
-full-process wall is 52.284 s (`logs/b1-first-slam-audit.log`). This is boundary
-verification on one clip, not a collection accuracy result.
+Standalone preparation cost is not the exact incremental cost within hand
+reconstruction: detection/hand estimation may already be required. In particular,
+B1's native masks come from baseline native detections; masks from the selected
+optimized hand estimator were not a separate B1 candidate. A combined best-A5
+reconstruction plus selected B1 mask has not been evaluated.
 
-The camera-export preflight reconstructed all five A5 native camera trajectories
-using B1's xyzw camera-to-world/metre conversion and matched the existing exports
-within 1.5e-8 (`logs/b1-camera-export-preflight.log`). The first fresh native trial
-on 002772 also passes: masks, timestamps, calibration and six keyframe indices
-match exactly. Relative metric-scale difference is 0.111%; metric camera
-translation differs by 0.0143 mm RMS / 0.0680 mm maximum, and rotation by at most
-0.00242°. This small observed repeat variation is recorded in
-`logs/b1-native-a5-parity.log`; it is not a claim of deterministic inference.
-Rescoring the five existing A5 native cameras with B1 metrics adds a repeat
-comparison without extra GPU trials: all five retain identical keyframe indices,
-with maximum absolute ATE changes of 0.326 mm SE(3) and 0.370 mm Sim(3).
-This observed baseline repeat variation does not characterize every method or
-clip ([records](../../../outputs/detection-study/b1/native-repeat-comparison.json),
-`logs/b1-native-five-repeat-review.log`).
-All ten methods completed on the first clip with full coverage and available
-SE(3)/Sim(3) metrics. Its [camera review](../../../outputs/detection-study/b1/clip-002772-camera-review.png)
-was inspected: the shown paths follow GT closely, with reduced differences after
-scale fitting. This low-motion example does not establish the collection ranking
-(`logs/b1-first-clip-review.log`).
-The higher-translation/higher-rotation 003263 [camera review](../../../outputs/detection-study/b1/clip-003263-camera-review.png)
-shows a material alignment-dependent ranking: hands/arms ATE is 12.542 mm under
-SE(3) and 2.771 mm under Sim(3), versus native 6.032/5.488 mm. Its fitted Sim(3)
-scale is 1.303, versus native 1.050. GT hands plus moving objects gives
-3.749/3.012 mm. These single-clip findings motivate retaining both alignment
-results; they do not establish the final choice (`logs/b1-high-motion-review.log`).
-The first 150 trials (fifteen full clips) pass a collection checkpoint audit of
-dense poses, exact frame/time mappings, metric scaling, mask source/area, complete
-SE(3)/Sim(3) metric support and full-process timings. No failures occurred in
-these 150 trials (`logs/b1-first-150-audit.log`); five clips remain. Earlier
-checkpoints remain in `logs/b1-first-fifty-audit.log` and
-`logs/b1-first-hundred-audit.log`.
-The difficult 003163 [camera review](../../../outputs/detection-study/b1/clip-003163-camera-review.png)
-shows the opposite tradeoff to 003263: hands/arms lowers SE(3) ATE to 4.05 mm
-from native 6.31 mm, but increases Sim(3) ATE to 1.31 mm from 0.85 mm. All ten
-methods completed with both alignments (`logs/b1-clip-003163-review.log`).
-The carried-plate 002793 [object-mask review](../../../outputs/detection-study/b1/clip-002793-camera-review-objects.png)
-shows no corresponding gain from masking its object: no-mask SE(3)/Sim(3) ATE
-is 6.66/1.99 mm, predicted hands/objects 6.68/2.01 mm, and GT hands/moving objects
-9.81/2.04 mm. This is a single-clip observation, not a general bottleneck conclusion
-(`logs/b1-clip-002793-review.log`).
-On the worst screened detection clip, 002881, the [camera review](../../../outputs/detection-study/b1/clip-002881-camera-review.png)
-shows native SE(3)/Sim(3) ATE 6.67/1.08 mm, hands/arms 1.17/0.99 mm and no mask
-1.63/1.24 mm. Better arm coverage coincides with lower error here, but removing
-the native mask also improves SE(3) substantially. Detector misses alone do not
-establish a segmentation bottleneck (`logs/b1-clip-002881-review.log`).
-The difficult clip 003163
-[ten-mask sheet](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg)
-also shows the intended hand-only versus full sleeve/forearm extent.
-Additional difficult-clip sheets 002793 and 002881 were inspected. At the sampled
-002793 frame, predicted and GT object masks cover the carried plate. At the 002881
-frame, box-based and native masks miss both hands, while full EgoHOS labels cover
-the hands and visible arm. These are input observations, not SLAM accuracy
-findings (`logs/b1-difficult-mask-review.log`).
+### B1 verification and visual evidence
 
-A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
-including interpreter/import startup. Internal pipeline timing remains separately
-reported; mask preparation is charged as documented above. B1 reports warm DROID
-FPS, full-SLAM-process FPS and derived mask-plus-SLAM FPS separately. Their means
-and medians summarize per-clip rates, rather than reciprocals of aggregate wall
-times. The unmasked runner
-never consumes the saved zero-mask diagnostic, so its preparation charge is zero.
-The derived mask-plus-SLAM cost sums measured separate stages; it is not a
-measurement of an integrated hand-reconstruction run. Detection or hand-estimation
-outputs may already be required in that workflow, reducing incremental mask cost.
-In particular, this study's native masks come from baseline native detections;
-the masks produced by optimized hand estimation are not a separate B1 candidate.
-Standalone costs must therefore not be presented as exact incremental costs of
-the selected A5 reconstruction configuration.
-The final scorer also corrects this cost for early preparation receipts while
-retaining their actual diagnostic-writing measurements. Three focused checks
-pass in `logs/b1-no-mask-cost-tests.log`. Fifteen focused checks
-pass in `logs/resume-and-timing-tests-final.log`, covering A2 interruption recovery,
-report timing, mask dependencies and reconstruction boundaries. Detection review
-supports raw, output and track observations on the matched JPEG pixels; track IDs
-are labeled. `a1/memory-b64/clip-003163/review-output.jpg` was visually inspected.
+All sixty preparation receipts, exact contact/object frame names and source links,
+twenty native arrays and two hundred boolean NPZ headers passed
+`logs/b1-mask-collection-audit.log`. Full array-content/subset/union checks on
+002772 and fresh-native 001917 passed; this was not an exhaustive second pass
+through every mask pixel. Reviewed ten-mask sheets include
+[002772](../../../outputs/detection-study/b1/masks/clip-002772/review.jpg),
+[001917](../../../outputs/detection-study/b1/masks/clip-001917/review.jpg),
+[003163](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg), 002793
+and 002881. They show sleeve/forearm extent, carried-plate object coverage and
+box/native detection misses respectively (`logs/b1-difficult-mask-review.log`).
 
-The existing wrist plot supports explicit first-second SE(3) labels without gravity
-or scale fitting; its exact-GT check was rendered and inspected (`logs/se3-plot-check.png`).
-HuRo/ego2robot adapters also accepted two real clip inputs and satisfied the native
-track boundary (`logs/published-refinement-real-input-check.log`); the completed A5 result is below.
+B1 camera conversion matches all five existing A5 native exports within 1.5e-8.
+Fresh 002772 native masks, timestamps, calibration and keyframe indices match A5
+exactly; camera repeat differences are 0.0143 mm translation RMS and at most
+0.00242° rotation. Rescoring all five existing A5 native cameras under B1 metrics
+finds maximum absolute repeat ATE changes of **0.326 mm SE(3)** and **0.370 mm
+Sim(3)**, with identical keyframe indices. This limited baseline repeat check does
+not characterize every method or clip. See
+[repeat records](../../../outputs/detection-study/b1/native-repeat-comparison.json),
+`logs/b1-camera-export-preflight.log`, `logs/b1-native-a5-parity.log` and
+`logs/b1-native-five-repeat-review.log`.
+
+Five representative camera/error figures were inspected:
+
+- [002772, low motion](../../../outputs/detection-study/b1/clip-002772-camera-review.png): all paths closely follow GT; scale alignment reduces differences.
+- [003263, high translation/rotation](../../../outputs/detection-study/b1/clip-003263-camera-review.png): hands/arms improves Sim(3) ATE (2.77 vs native 5.49 mm) while worsening SE(3) (12.54 vs 6.03 mm).
+- [003163, difficult detections](../../../outputs/detection-study/b1/clip-003163-camera-review.png): hands/arms shows the opposite tradeoff, improving SE(3) (4.05 vs 6.31 mm) but worsening Sim(3) (1.31 vs 0.85 mm).
+- [002793, carried plate](../../../outputs/detection-study/b1/clip-002793-camera-review-objects.png): predicted/GT object coverage does not guarantee camera improvement; no-mask SE(3)/Sim(3) ATE is 6.66/1.99 mm, versus GT hands/objects 9.81/2.04 mm.
+- [002881, worst screened detector](../../../outputs/detection-study/b1/clip-002881-camera-review.png): hands/arms improves SE(3) to 1.17 mm from native 6.67 mm, but no mask also improves to 1.63 mm. Detection misses alone do not establish the bottleneck.
+
+These examples explain varied outcomes; collection-wide selection is below.
+Their individual audit logs and earlier 50/100/150-trial checkpoints remain under
+`outputs/detection-study/logs/`. The final collection audit is linked with results.
+
+The existing wrist plot supports first-second SE(3) labels without gravity or
+scale fitting; its exact-GT check was rendered and inspected (`logs/se3-plot-check.png`).
+HuRo/ego2robot adapters satisfied the native track boundary on real inputs
+(`logs/published-refinement-real-input-check.log`); complete A5 results follow.
 
 
 ## A1 completed result
@@ -494,7 +441,7 @@ localization recall falls from .897 to .883 and mean longest missed run grows
 from 12.7 to 13.75 frames. 100DoH recovers some difficult hands in clip 002881,
 but is slower and worse on collection mean side F1. EgoHOS boxes visibly include
 forearms and poorly match the hand-only GT boxes; this does not establish its
-SLAM-mask quality. A3 continues on selected WiLoR detections as specified.
+SLAM-mask quality. A3 uses selected WiLoR detections as specified.
 
 Review sheets for clips 002881 and 003163 were generated for all four methods;
 representative sheets were inspected. Evidence is under `a2/<method>/<clip>/review.jpg`
@@ -527,8 +474,7 @@ match A1 across all twenty clips (`logs/a3-native-parity.log`).
 and no temporal model. It has better coverage/side F1 and IDF1 than native on this
 development collection; reverse processing returns exactly the same observations
 on all twenty clips. ByteTrack and BoT-SORT have fewer identity switches (means
-0.65/0.50 versus 2.65), but lower IDF1 and additional cost. A4 must evaluate the
-consequences of fixed side IDs honestly: track voting may be redundant.
+0.65/0.50 versus 2.65), but lower IDF1 and additional cost. A4 confirms that track voting is redundant for these fixed side IDs.
 
 [Complete metrics and FPS](../../../outputs/detection-study/a3/comparison.csv),
 [selected configuration](../../../outputs/detection-study/a3/best_tracker.json),
@@ -650,6 +596,125 @@ Local evidence:
 - `logs/a5-final-audit.log`, `logs/a5-selection.log`,
   `logs/a5-fifth-clip-repeat-diagnostic.log`, and
   `logs/hand-rpe-timestamp-support-audit.log`.
+
+## B1 completed result
+
+All **200/200 trials** completed across twenty clips and ten methods, without
+failures or retries. Every trial has all 150 camera poses and available SE(3)/Sim(3)
+metrics, with 150 ATE samples and 135/120 half/one-second RPE pairs. The final
+camera/time/scale/mask/metric/timing audit passed. A fresh report process includes
+the verified no-mask cost correction and explicit FPS fields; all 200 rows,
+50 group summaries, CSV counts, means/medians and paired denominators pass an
+independent arithmetic audit. GPU work finished on **2026-12-05 UTC**.
+
+**Select 15%-dilated hand boxes as the practical candidate.** They reuse the
+selected WiLoR detector without an additional segmentation model. Mean SE(3)/Sim(3)
+ATE is 3.0%/7.0% lower than native, while derived standalone mask-plus-SLAM cost
+is 73.86 s versus 158.23 s. This is a cost/accuracy judgment, not a statistically
+established accuracy improvement or an equivalence claim. Production defaults
+remain unchanged.
+
+**Hands + objects + arms is the accuracy-priority candidate.** It has the lowest
+mean SE(3)/Sim(3) translation ATE and translation/rotation RPE, reducing mean ATE by 21.6%/19.3%.
+Its derived cost is 166.46 s, including 106.02 s required mask preparation;
+that is 92.60 s more than dilated boxes. Its observed advantage is strongest in
+high-motion groups and varies materially by clip.
+
+Values are **means / medians of clip RMSEs**, in millimetres. Wall time is the
+**derived standalone required-mask-plus-full-SLAM sum**, in seconds; GT mask
+production is excluded from practical cost comparisons.
+
+| Mask | SE(3) ATE | Sim(3) ATE | SE(3) 1 s RPE | Sim(3) 1 s RPE | Derived wall, s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No mask | 7.05 / 6.16 | 2.25 / 1.56 | 9.24 / 9.14 | 3.56 / 2.67 | 57.68 / 57.09 |
+| Boxes | 6.42 / 5.51 | 2.12 / 1.62 | 8.28 / 7.27 | 3.29 / 2.65 | 73.48 / 73.10 |
+| Dilated boxes | 6.49 / 5.72 | 1.87 / 1.40 | 8.63 / 8.15 | 2.96 / 2.34 | 73.86 / 73.52 |
+| Hands, box-clipped | 7.02 / 5.91 | 2.01 / 1.40 | 9.11 / 8.50 | 3.13 / 2.23 | 109.54 / 109.16 |
+| Hands + arms | 6.79 / 5.40 | 1.84 / 1.30 | 8.80 / 7.11 | 2.92 / 2.06 | 99.29 / 98.79 |
+| Hands + objects | 7.08 / 5.37 | 1.87 / 1.45 | 8.94 / 7.47 | 3.01 / 2.42 | 176.47 / 175.60 |
+| Hands + objects + arms | 5.24 / 5.40 | 1.62 / 1.38 | 6.92 / 6.34 | 2.60 / 2.13 | 166.46 / 166.18 |
+| Native HaWoR | 6.69 / 6.13 | 2.01 / 1.38 | 8.48 / 7.61 | 3.16 / 2.36 | 158.23 / 159.94 |
+| GT hands | 6.85 / 4.78 | 2.06 / 1.50 | 8.88 / 6.35 | 3.22 / 2.28 | oracle |
+| GT hands + moving objects | 6.44 / 4.79 | 2.10 / 1.51 | 8.24 / 6.12 | 3.34 / 2.45 | oracle |
+
+Dilation adds only 0.39 s mean cost over boxes, with better mean Sim(3) ATE/RPE
+and rotation RPE, but slightly worse SE(3) ATE/RPE. Relative to native, dilated
+boxes' mean 1 s SE(3) RPE worsens 1.7%, while Sim(3) RPE improves 6.4%.
+Mean/median 1 s rotation RPE is 0.150/0.125° for dilation versus native
+0.159/0.126° and full hands/objects/arms 0.144/0.120°.
+
+Measured full-process SLAM timing is similar among masked methods. Its means /
+medians and per-clip FPS distinguish actual process measurements from derived
+mask-inclusive throughput:
+
+| Mask | Full SLAM process, s | Process FPS | Derived mask + SLAM FPS |
+| --- | ---: | ---: | ---: |
+| No mask | 57.68 / 57.09 | 2.615 / 2.627 | 2.615 / 2.627 |
+| Native | 59.91 / 59.35 | 2.517 / 2.527 | 0.949 / 0.938 |
+| Dilated boxes | 60.32 / 59.75 | 2.500 / 2.511 | 2.038 / 2.040 |
+| Hands + objects + arms | 60.44 / 59.90 | 2.494 / 2.504 | 0.902 / 0.903 |
+
+Standalone savings do not establish an integrated hand-pipeline speedup: native
+masks may reuse hand estimates already required by reconstruction. The selected
+A5 reconstruction combined with either B1 candidate has not been run.
+
+### Motion, uncertainty and oracle interpretation
+
+The fixed independent median splits each contain ten clips. Cells below give
+**mean SE(3) / Sim(3) ATE in mm**; all group medians remain in the full CSV.
+
+| Motion group | Native | Dilated boxes | Hands + objects + arms |
+| --- | ---: | ---: | ---: |
+| Low translation | 3.64 / 1.39 | 3.87 / 1.47 | 4.02 / 1.45 |
+| High translation | 9.73 / 2.62 | 9.11 / 2.26 | 6.46 / 1.79 |
+| Low rotation | 4.42 / 1.18 | 4.94 / 1.30 | 3.79 / 1.24 |
+| High rotation | 8.95 / 2.83 | 8.04 / 2.44 | 6.69 / 2.00 |
+
+Both candidates improve both alignment means in high-translation/high-rotation
+groups. Native is better in low-translation groups; low-rotation results are
+mixed for the full segmentation candidate. No motion-dependent policy was tested.
+
+Every non-native paired 95% clip-bootstrap ATE interval includes zero. For
+dilated boxes, mean differences from native are **−0.198 mm SE(3)**
+[−1.836, 1.130] and **−0.140 mm Sim(3)** [−0.729, 0.271]; it wins 9/20 and
+6/20 clips respectively. Full hands/objects/arms differences are **−1.446 mm**
+[−3.551, 0.161] and **−0.387 mm** [−1.036, 0.073], winning 12/20 and 11/20.
+Its paired median differences are only −0.243/−0.041 mm. These are descriptive
+intervals on selected development clips, without participant-independent or
+held-out inference. Native repeat checks cover only five clips.
+
+Two additional influential cases were inspected in camera/error figures. On
+[002159](../../../outputs/detection-study/b1/clip-002159-camera-review-candidates.png),
+full segmentation reduces SE(3) ATE from 25.53 to 7.96 mm while Sim(3) changes
+only 1.26→1.18 mm, showing a predominantly scale-related difference. On
+[002031](../../../outputs/detection-study/b1/clip-002031-camera-review-candidates.png),
+it reduces Sim(3) ATE from 7.18 to 2.05 mm and removes a visible transient error;
+dilated boxes reach 2.51 mm but worsen SE(3) ATE to 18.45 from 14.46 mm.
+These large cases explain why average gains exceed typical paired gains.
+
+Neither GT hand meshes nor GT hands plus moving objects consistently improves
+both alignments over native. GT hands has mean SE(3)/Sim(3) ATE 6.85/2.06 mm;
+adding moving objects gives 6.44/2.10 mm versus native 6.69/2.01 mm. Thus this
+study does **not establish hand/object mask accuracy as the dominant remaining
+SLAM bottleneck**. Mask extent, forearm coverage, object-selection policy and
+metric scale matter; their different definitions prevent a pure causal comparison
+of segmentation quality. Broad predicted masks beating GT meshes is not evidence
+that those predicted masks are anatomically more accurate.
+
+Local evidence (generated outputs are ignored and not included in Git):
+
+- [Selected candidate and rationale](../../../outputs/detection-study/b1/best_mask.json),
+  [all metrics](../../../outputs/detection-study/b1/comparison.json),
+  [means/medians CSV](../../../outputs/detection-study/b1/comparison.csv),
+  [per-clip CSV](../../../outputs/detection-study/b1/per-clip.csv).
+- [Aggregate accuracy/cost figure](../../../outputs/detection-study/b1/comparison-overview.png)
+  and [motion-group figure](../../../outputs/detection-study/b1/motion-groups.png);
+  matching PDFs are saved alongside them. Both figures and seven representative
+  camera/error reviews were inspected.
+- [Final 200-trial audit](../../../outputs/detection-study/logs/b1-final-audit.log),
+  [summary/arithmetic audit](../../../outputs/detection-study/logs/b1-final-summary-audit.log),
+  [fresh report log](../../../outputs/detection-study/logs/b1-final-report.log),
+  and [selection/visual review](../../../outputs/detection-study/logs/b1-selection-review.log).
 
 ## Queue recovery and review outputs
 
