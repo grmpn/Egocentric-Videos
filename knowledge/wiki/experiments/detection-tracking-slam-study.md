@@ -368,8 +368,18 @@ verification on one clip, not a collection accuracy result.
 
 The camera-export preflight reconstructed all five A5 native camera trajectories
 using B1's xyzw camera-to-world/metre conversion and matched the existing exports
-within 1.5e-8 (`logs/b1-camera-export-preflight.log`). This verifies the conversion;
-fresh B1/native numerical parity remains pending. The difficult clip 003163
+within 1.5e-8 (`logs/b1-camera-export-preflight.log`). The first fresh native trial
+on 002772 also passes: masks, timestamps, calibration and six keyframe indices
+match exactly. Relative metric-scale difference is 0.111%; metric camera
+translation differs by 0.0143 mm RMS / 0.0680 mm maximum, and rotation by at most
+0.00242°. This small observed repeat variation is recorded in
+`logs/b1-native-a5-parity.log`; it is not a claim of deterministic inference.
+All ten methods completed on the first clip with full coverage and available
+SE(3)/Sim(3) metrics. Its [camera review](../../../outputs/detection-study/b1/clip-002772-camera-review.png)
+was inspected: the shown paths follow GT closely, with reduced differences after
+scale fitting. This low-motion example does not establish the collection ranking
+(`logs/b1-first-clip-review.log`).
+The difficult clip 003163
 [ten-mask sheet](../../../outputs/detection-study/b1/masks/clip-003163/review.jpg)
 also shows the intended hand-only versus full sleeve/forearm extent.
 Additional difficult-clip sheets 002793 and 002881 were inspected. At the sampled

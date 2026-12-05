@@ -5,7 +5,7 @@
 - Active plan: [Detection/tracking/SLAM study, approved revision 1](plans/detection-tracking-slam-study.md). User pre-approved plans in the objective. Earlier reconstruction-method comparison remains paused.
 - Milestone deliverable: repeatable simulation demonstration, exported robot trajectories and limit-check evidence; not yet accepted.
 - Completed outcome: [A1–A5 results](experiments/detection-tracking-slam-study.md): batch 64 + highest per side + no refinement selected. A5 mean wrist error 69.57→22.34 mm; full-process wall 152.79→126.35 s, thirty final trials verified.
-- Current work: all twenty clips have ten verified mask inputs; 200 fresh DROID/Metric3D trials are running.
+- Current work: all twenty clips have ten verified mask inputs; 200 fresh DROID/Metric3D trials are running. First unmasked output and native/A5 parity checks pass.
 - Blockers or decisions: no current source ambiguity. Other applications share the RTX 4090. Seven pre-existing staged paths remain preserved separately.
-- Next action: verify the first SLAM trials including native/A5 parity, then finish all methods and compare motion groups and practical costs.
+- Next action: finish all 200 SLAM trials, then compare SE(3)/Sim(3), motion groups, predicted/oracle masks and practical costs.
 - Last verification: **2026-12-05 UTC** — sixty B1 preparation receipts, two hundred mask-array headers, frame layouts and source links pass; representative difficult masks inspected. All thirty A5 trials remain verified. [Evidence](experiments/detection-tracking-slam-study.md).
