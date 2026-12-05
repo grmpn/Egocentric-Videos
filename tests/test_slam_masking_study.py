@@ -71,7 +71,7 @@ def test_motion_strata_and_collection_summary_retain_failures(tmp_path):
         for method in MASK_METHODS:
             failed = method == 'boxes' and sequence == '0'
             run = dict(status='failed' if failed else 'completed', metric_scale=1., slam_fps=30., droid_inference_s=5.,
-                       total_wall_s=10., mask_area_fraction=.1)
+                       total_wall_s=10., mask_area_fraction=.1, frame_count=150)
             path = tmp_path/'b1'/method/sequence
             write(path/'run.json', run)
             result = dict(status='completed', fitted_scale=1., ate_translation_m=dict(rmse=1. if method == 'native' else .5, median=.3))
@@ -81,8 +81,11 @@ def test_motion_strata_and_collection_summary_retain_failures(tmp_path):
     boxes = next(row for row in report['summaries'] if row['group'] == 'all' and row['method'] == 'boxes')
     assert boxes['completed_clips'] == 3 and boxes['expected_clips'] == 4
     assert boxes['total_wall_s_mean'] == 12.5 and boxes['derived_mask_plus_slam_wall_s_mean'] == 14.5
+    assert boxes['slam_process_fps_mean'] == 12.
+    assert np.isclose(boxes['derived_mask_plus_slam_fps_mean'], 150/14.5)
     unmasked = next(row for row in report['summaries'] if row['group'] == 'all' and row['method'] == 'none')
     assert unmasked['mask_preparation_s_mean'] == 0. and unmasked['derived_mask_plus_slam_wall_s_mean'] == 12.5
+    assert unmasked['derived_mask_plus_slam_fps_mean'] == 12.
     assert report['paired_ate_difference_m']['boxes']['se3']['clips'] == 3
     assert report['paired_ate_difference_m']['boxes']['se3']['mean'] == -.5
 

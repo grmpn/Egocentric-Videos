@@ -407,7 +407,10 @@ findings (`logs/b1-difficult-mask-review.log`).
 
 A5/B1 primary end-to-end wall time includes the queue's full subprocess interval,
 including interpreter/import startup. Internal pipeline timing remains separately
-reported; mask preparation is charged as documented above. The unmasked runner
+reported; mask preparation is charged as documented above. B1 reports warm DROID
+FPS, full-SLAM-process FPS and derived mask-plus-SLAM FPS separately. Their means
+and medians summarize per-clip rates, rather than reciprocals of aggregate wall
+times. The unmasked runner
 never consumes the saved zero-mask diagnostic, so its preparation charge is zero.
 The derived mask-plus-SLAM cost sums measured separate stages; it is not a
 measurement of an integrated hand-reconstruction run. Detection or hand-estimation

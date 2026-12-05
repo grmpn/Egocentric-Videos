@@ -173,8 +173,10 @@ def score_masking_study(settings, study):
                     # Older preparation receipts include writing an unused zero-mask
                     # diagnostic. The unmasked runner never consumes that artifact.
                     mask_preparation_s=0. if method == 'none' else preparation['methods'][method]['pipeline_mask_preparation_s'])
+                row['slam_process_fps'] = run['frame_count']/row['total_wall_s']
                 if row['mask_preparation_s'] is not None:
                     row['derived_mask_plus_slam_wall_s'] = row['mask_preparation_s']+row['total_wall_s']
+                    row['derived_mask_plus_slam_fps'] = run['frame_count']/row['derived_mask_plus_slam_wall_s']
                 for alignment, result in metrics['modes'].items():
                     row[alignment+'_status'] = result['status']
                     if result['status'] == 'completed':
